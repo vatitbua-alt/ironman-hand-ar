@@ -64,11 +64,11 @@
 
   <div id="gesture-guide">
     <h4>คู่มือท่าทางมือ (Gestures)</h4>
-    <div>☝️ <b>ชูนิ้วชี้ 1 นิ้ว:</b> วาดรูปทรงอิสระกลางอากาศ</div>
+    <div>☝️ <b>ชูนิ้วชี้ 1 นิ้ว:</b> วาดรูปทรงอิสระ / ยิงเป้า</div>
     <div>✋ <b>แบมือ 5 นิ้ว:</b> วงแหวนเวท Doctor Strange</div>
     <div>✌️ <b>ชู 2 นิ้ว:</b> เปลี่ยนสีธีมโฮโลแกรม</div>
-    <div>✊ <b>กำมือ:</b> หยุดวาด / ล็อกหน้าจอ</div>
-    <div>👋 <b>โบกมือ 3 ครั้ง:</b> ยกเลิกทั้งหมด (ล้างจอ)</div>
+    <div>✊ <b>กำมือ:</b> หยุดวาด</div>
+    <div>👋 <b>โบกมือ 3 ครั้ง:</b> ล้างจอ / เริ่มเกมใหม่</div>
   </div>
 
   <div id="top-right-bar">
@@ -106,6 +106,8 @@
       { name: "Matrix Green", color: "#00ff88" }
     ];
 
+    const RUNES = ["ᛟ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ", "ᛇ", "ᛈ", "ᛉ", "ᛊ", "ᛏ"];
+
     let audioCtx = null;
     function playSfx(type) {
       try {
@@ -134,7 +136,7 @@
         } else if (type === "score") {
           osc.type = "sine";
           osc.frequency.setValueAtTime(660, now);
-          osc.frequency.setValueAtTime(990, now + 0.06);
+          osc.frequency.setValueAtTime(1040, now + 0.06);
           gain.gain.setValueAtTime(0.14, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
           osc.start(now); osc.stop(now + 0.18);
@@ -150,16 +152,16 @@
     let lastThemeTime = 0;
     let animTick = 0;
 
-    // เส้นวาดอิสระ (Freehand Strokes)
     let strokes = [];
     let activeStroke = null;
-
-    // ตรวจจับการโบกมือไปมา 3 ครั้ง (นับจำนวนครั้งที่เปลี่ยนทิศทางซ้าย-ขวา)
     let waveSamples = [];
 
-    // Mini-Game
+    // Mini-Game state
     let gameScore = 0;
-    let gameTarget = { x: 0.5, y: 0.45, r: 34 };
+    let gameCombo = 1;
+    let lastHitTime = 0;
+    let gameTargets = [];
+    let particles = [];
     let gameEndTime = 0;
 
     // Jarvis Dashboard
@@ -183,22 +185,46 @@
       playSfx("clear");
     }
 
+    function startMiniGame() {
+      gameScore = 0;
+      gameCombo = 1;
+      gameTargets = [];
+      particles = [];
+      gameEndTime = performance.now() + 30000;
+      for (let i = 0; i < 3; i++) spawnTarget();
+    }
+
     function setActiveMode(mode) {
       currentMode = mode;
       modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
-      if (mode === "game") {
-        gameScore = 0;
-        gameEndTime = performance.now() + 30000;
-        spawnTarget();
-      }
+      if (mode === "game") startMiniGame();
       playSfx("pinch");
     }
 
     modeButtons.forEach((b) => b.addEventListener("click", () => setActiveMode(b.dataset.mode)));
-    document.getElementById("clearAllBtn").addEventListener("click", clearAllDrawings);
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      if (currentMode === "game") startMiniGame();
+      else clearAllDrawings();
+    });
 
     function spawnTarget() {
-      gameTarget = { x: 0.2 + Math.random() * 0.6, y: 0.25 + Math.random() * 0.45, r: 34 };
+      const isBonus = Math.random() < 0.25;
+      gameTargets.push({
+        x: 0.15 + Math.random() * 0.7,
+        y: 0.22 + Math.random() * 0.52,
+        vx: (Math.random() - 0.5) * 0.004,
+        vy: (Math.random() - 0.5) * 0.004,
+        r: isBonus ? 24 : 34,
+        bonus: isBonus
+      });
+    }
+
+    function spawnExplosion(x, y, color) {
+      for (let i = 0; i < 14; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 2 + Math.random() * 5;
+        particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1, color });
+      }
     }
 
     function setStatus(msg, liveMsg = null, isError = false) {
@@ -252,11 +278,14 @@
       waveSamples = waveSamples.filter((p) => now - p.t < 1400);
       if (waveSamples.length < 10) return false;
 
+      const xs = waveSamples.map((p) => p.x);
+      if (Math.max(...xs) - Math.min(...xs) < 0.18) return false;
+
       let reversals = 0;
       let lastDir = 0;
       for (let i = 1; i < waveSamples.length; i++) {
         const dx = waveSamples[i].x - waveSamples[i - 1].x;
-        if (Math.abs(dx) > 0.015) {
+        if (Math.abs(dx) > 0.02) {
           const dir = dx > 0 ? 1 : -1;
           if (lastDir !== 0 && dir !== lastDir) reversals++;
           lastDir = dir;
@@ -321,9 +350,7 @@
             let detectedLabel = "ไม่พบมือ";
             let isDrawingNow = false;
 
-            if (currentMode === "freedraw") {
-              drawSavedStrokes();
-            }
+            if (currentMode === "freedraw") drawSavedStrokes();
 
             for (const landmarks of hands) {
               drawHandSkeleton(landmarks);
@@ -331,8 +358,9 @@
 
               const g = detectGesture(landmarks);
               if (g === "WAVE_3X") {
-                detectedLabel = "👋 โบกมือ 3 ครั้ง (ยกเลิกทั้งหมด!)";
-                clearAllDrawings();
+                detectedLabel = "👋 โบกมือ 3 ครั้ง (ล้างจอ/เริ่มใหม่)";
+                if (currentMode === "game") startMiniGame();
+                else clearAllDrawings();
               } else if (g === "POINT") {
                 detectedLabel = "☝️ ชูนิ้วชี้ (กำลังวาด)";
                 if (currentMode === "freedraw") {
@@ -348,9 +376,7 @@
                 }
               } else if (g === "OPEN_PALM") {
                 detectedLabel = "✋ แบมือ (วงแหวนเวท Doctor Strange)";
-                if (currentMode === "freedraw") {
-                  drawDoctorStrangeMandala(landmarks);
-                }
+                if (currentMode === "freedraw") drawDoctorStrangeMandala(landmarks);
               } else if (g === "PEACE") {
                 detectedLabel = "✌️ ชู 2 นิ้ว (เปลี่ยนสีธีม)";
                 if (now - lastThemeTime > 900) {
@@ -377,11 +403,11 @@
             if (!isDrawingNow) activeStroke = null;
 
             if (currentMode === "freedraw") {
-              setStatus("โหมดวาดอิสระ: ชู 1 นิ้วเพื่อวาด | แบมือเสกวงแหวนเวท | โบก 3 ครั้งล้างจอ", `ท่าทางปัจจุบัน: ${detectedLabel}`);
+              setStatus("โหมดวาดอิสระ: ชู 1 นิ้ววาด | แบมือเสกวงแหวนเวท | โบก 3 ครั้งล้างจอ", `ท่าทางปัจจุบัน: ${detectedLabel}`);
             } else if (currentMode === "game") {
               drawMiniGame(hands);
               const timeLeft = Math.max(0, Math.ceil((gameEndTime - now) / 1000));
-              setStatus(`Mini-Game | คะแนน: ${gameScore} | เวลา: ${timeLeft} วิ`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
+              setStatus(`Mini-Game | คะแนน: ${gameScore} (Combo x${gameCombo}) | เวลา: ${timeLeft} วิ`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
             } else if (currentMode === "dashboard") {
               drawJarvisDashboard();
               setStatus("Jarvis HUD: จีบนิ้วกลางอากาศเพื่อเริ่ม/หยุดตัวจับเวลา", `ท่าทางปัจจุบัน: ${detectedLabel}`);
@@ -406,56 +432,71 @@
         ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.moveTo(s.points[0].x, s.points[0].y);
-        for (let i = 1; i < s.points.length; i++) {
-          ctx.lineTo(s.points[i].x, s.points[i].y);
-        }
+        for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // วงแหวนเวท Doctor Strange (Eldritch Mandala)
+    // วงแหวนเวท Doctor Strange (Eldritch Mandala) สไตล์ในหนัง
     function drawDoctorStrangeMandala(landmarks) {
       const palm = landmarks[9];
       const wrist = landmarks[0];
       const cx = (1 - palm.x) * canvas.width;
       const cy = palm.y * canvas.height;
       const handSize = Math.hypot((palm.x - wrist.x) * canvas.width, (palm.y - wrist.y) * canvas.height);
-      const r = Math.max(70, handSize * 1.45);
-      const magicColor = "#ff9900";
+      const r = Math.max(85, handSize * 1.6);
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.strokeStyle = magicColor;
       ctx.shadowColor = "#ff5500";
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 18;
 
-      // วงแหวนนอก + เส้นประอักขระ
+      // 1. วงแหวนนอก + อักขระรูนหมุนตามเข็มนาฬิกา
       ctx.save();
-      ctx.rotate(animTick * 0.8);
+      ctx.rotate(animTick * 0.6);
+      ctx.strokeStyle = "#ff8800";
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2); ctx.stroke();
 
-      // สี่เหลี่ยมซ้อนกัน (8 แฉก) หมุนสวนทาง
-      ctx.save();
-      ctx.rotate(-animTick * 1.1);
-      ctx.lineWidth = 2;
-      for (let k = 0; k < 2; k++) {
-        ctx.rotate(Math.PI / 4);
-        const s = r * 0.62;
-        ctx.strokeRect(-s, -s, s * 2, s * 2);
+      ctx.fillStyle = "#ffcc66";
+      ctx.font = `bold ${Math.round(r * 0.12)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < RUNES.length; i++) {
+        const a = (i * Math.PI * 2) / RUNES.length;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillText(RUNES[i], 0, -r * 0.92);
+        ctx.restore();
       }
       ctx.restore();
 
-      // วงแหวนใน + แกนกลาง
+      // 2. สี่เหลี่ยมเวท 3 ชั้นซ้อนกัน (12 แฉก) หมุนทวนเข็มนาฬิกา
+      ctx.save();
+      ctx.rotate(-animTick * 0.9);
+      ctx.strokeStyle = "#ffaa22";
+      ctx.lineWidth = 2;
+      const sq = r * 0.58;
+      for (let k = 0; k < 3; k++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.strokeRect(-sq, -sq, sq * 2, sq * 2);
+      }
+      ctx.restore();
+
+      // 3. วงแหวนใน + ประกายไฟ (Sparks)
+      ctx.strokeStyle = "#ffdd88";
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = "rgba(255, 160, 0, 0.25)";
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
 
+      for (let i = 0; i < 6; i++) {
+        const a = animTick * 2.2 + (i * Math.PI * 2) / 6;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -479,11 +520,10 @@
       }
     }
 
-    // ปรับจุดและเส้นมือให้เล็กลง ไม่บังหน้าจอ
     function drawHandSkeleton(landmarks) {
       const color = getThemeColor();
       ctx.save();
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = 0.6;
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.2;
 
@@ -509,28 +549,58 @@
 
     function drawMiniGame(hands) {
       const now = performance.now();
-      const tx = gameTarget.x * canvas.width;
-      const ty = gameTarget.y * canvas.height;
-      const color = getThemeColor();
-
       ctx.save();
-      if (now < gameEndTime) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 15;
-        ctx.beginPath(); ctx.arc(tx, ty, gameTarget.r, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = color + "55";
-        ctx.beginPath(); ctx.arc(tx, ty, gameTarget.r * 0.55, 0, Math.PI * 2); ctx.fill();
 
-        for (const hand of hands) {
-          const ix = (1 - hand[8].x) * canvas.width;
-          const iy = hand[8].y * canvas.height;
-          if (Math.hypot(ix - tx, iy - ty) < gameTarget.r + 12) {
-            gameScore++;
-            playSfx("score");
-            spawnTarget();
-            break;
+      // วาดอนุภาคระเบิด
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.05;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (now < gameEndTime) {
+        for (let i = gameTargets.length - 1; i >= 0; i--) {
+          const t = gameTargets[i];
+          t.x += t.vx;
+          t.y += t.vy;
+          if (t.x < 0.12 || t.x > 0.88) t.vx *= -1;
+          if (t.y < 0.18 || t.y > 0.78) t.vy *= -1;
+
+          const tx = t.x * canvas.width;
+          const ty = t.y * canvas.height;
+          const tColor = t.bonus ? "#ffcc00" : getThemeColor();
+
+          ctx.strokeStyle = tColor;
+          ctx.lineWidth = 3;
+          ctx.shadowColor = tColor;
+          ctx.shadowBlur = 15;
+          ctx.beginPath(); ctx.arc(tx, ty, t.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = tColor + "55";
+          ctx.beginPath(); ctx.arc(tx, ty, t.r * 0.55, 0, Math.PI * 2); ctx.fill();
+
+          for (const hand of hands) {
+            const ix = (1 - hand[8].x) * canvas.width;
+            const iy = hand[8].y * canvas.height;
+            const px = (1 - hand[9].x) * canvas.width;
+            const py = hand[9].y * canvas.height;
+            if (Math.hypot(ix - tx, iy - ty) < t.r + 14 || Math.hypot(px - tx, py - ty) < t.r + 22) {
+              if (now - lastHitTime < 1500) gameCombo = Math.min(5, gameCombo + 1);
+              else gameCombo = 1;
+              lastHitTime = now;
+
+              gameScore += (t.bonus ? 5 : 1) * gameCombo;
+              playSfx("score");
+              spawnExplosion(tx, ty, tColor);
+              gameTargets.splice(i, 1);
+              spawnTarget();
+              break;
+            }
           }
         }
       } else {
@@ -538,6 +608,8 @@
         ctx.font = "bold 28px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(`หมดเวลา! คะแนนรวม: ${gameScore}`, canvas.width / 2, canvas.height / 2);
+        ctx.font = "16px sans-serif";
+        ctx.fillText("โบกมือ 3 ครั้ง หรือกดปุ่ม 🧹 ล้างจอ เพื่อเล่นใหม่", canvas.width / 2, canvas.height / 2 + 36);
       }
       ctx.restore();
     }
