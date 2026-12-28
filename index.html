@@ -560,27 +560,19 @@
     function drawHandSkeleton(landmarks) {
       const color = getThemeColor();
       ctx.save();
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.2;
-
-      ctx.beginPath();
-      for (const [s, e] of HAND_CONNECTIONS) {
-        const p1 = mapToScreen(landmarks[s].x, landmarks[s].y);
-        const p2 = mapToScreen(landmarks[e].x, landmarks[e].y);
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-      }
-      ctx.stroke();
-
-      const tips = new Set([4, 8, 12, 16, 20]);
-      for (let i = 0; i < landmarks.length; i++) {
+      ctx.globalAlpha = 0.85;
+      const tips = [4, 8, 12, 16, 20];
+      for (const i of tips) {
         const p = mapToScreen(landmarks[i].x, landmarks[i].y);
-        const isTip = tips.has(i);
-        ctx.fillStyle = isTip ? "#ffffff" : color;
+        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(p.x, p.y, isTip ? 2.5 : 1.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     }
