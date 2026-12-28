@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Iron Man Hand AR — Multi-Mode Suite</title>
+  <title>Iron Man & Doctor Strange Hand AR</title>
   <style>
     :root { --hud-color: #00ffff; --hud-bg: rgba(0, 20, 30, 0.72); }
     body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; color: var(--hud-color); user-select: none; }
@@ -25,7 +25,7 @@
       position: fixed; top: 92px; left: 14px; z-index: 20;
       background: var(--hud-bg); border: 1px solid rgba(0, 255, 255, 0.45);
       padding: 10px 12px; border-radius: 8px; font-size: 12px;
-      line-height: 1.5; max-width: 235px; backdrop-filter: blur(6px);
+      line-height: 1.5; max-width: 245px; backdrop-filter: blur(6px);
     }
     #gesture-guide h4 { margin: 0 0 6px 0; font-size: 13px; color: #fff; border-bottom: 1px solid rgba(0,255,255,0.3); padding-bottom: 4px; }
 
@@ -64,15 +64,16 @@
 
   <div id="gesture-guide">
     <h4>คู่มือท่าทางมือ (Gestures)</h4>
-    <div>✋ <b>แบมือ:</b> ปลดล็อก / ยิง Repulsor</div>
-    <div>✊ <b>กำมือ:</b> ล็อกวัตถุให้อยู่กับที่</div>
-    <div>🤏 <b>จีบนิ้ว:</b> กดเลือกปุ่มเมนู</div>
+    <div>☝️ <b>ชูนิ้วชี้ 1 นิ้ว:</b> วาดรูปทรงอิสระกลางอากาศ</div>
+    <div>✋ <b>แบมือ 5 นิ้ว:</b> วงแหวนเวท Doctor Strange</div>
     <div>✌️ <b>ชู 2 นิ้ว:</b> เปลี่ยนสีธีมโฮโลแกรม</div>
-    <div>👋 <b>โบกมือ:</b> ซ่อนวัตถุ / รีเซ็ต</div>
+    <div>✊ <b>กำมือ:</b> หยุดวาด / ล็อกหน้าจอ</div>
+    <div>👋 <b>โบกมือ 3 ครั้ง:</b> ยกเลิกทั้งหมด (ล้างจอ)</div>
   </div>
 
   <div id="top-right-bar">
     <button id="snapshotBtn" type="button">📸 ถ่ายรูป</button>
+    <button id="clearAllBtn" type="button">🧹 ล้างจอ</button>
     <button id="toggleGuideBtn" type="button">ซ่อนคู่มือ</button>
     <button id="openSafariBtn" type="button">Safari</button>
     <button id="copyUrlBtn" type="button">คัดลอกลิงก์</button>
@@ -80,18 +81,9 @@
 
   <div id="bottom-dock">
     <div id="mode-menu" class="menu-row">
-      <button class="mode-btn active" data-mode="hologram" type="button">🧊 3D Hologram</button>
-      <button class="mode-btn" data-mode="repulsor" type="button">⚡ Repulsor</button>
+      <button class="mode-btn active" data-mode="freedraw" type="button">✏️ วาดอิสระ + เวท</button>
       <button class="mode-btn" data-mode="game" type="button">🎯 Mini-Game</button>
       <button class="mode-btn" data-mode="dashboard" type="button">⏱️ Jarvis HUD</button>
-    </div>
-
-    <div id="shape-menu" class="menu-row">
-      <button class="shape-btn" data-shape="cube" type="button">Cube</button>
-      <button class="shape-btn" data-shape="pyramid" type="button">Pyramid</button>
-      <button class="shape-btn" data-shape="reactor" type="button">Arc Reactor</button>
-      <button class="shape-btn" data-shape="rings" type="button">HUD Rings</button>
-      <button class="shape-btn active" data-shape="none" type="button">ซ่อน (Clear)</button>
     </div>
   </div>
 
@@ -107,22 +99,13 @@
       [5, 9], [9, 13], [13, 17]
     ];
 
-    const CUBE_VERTICES = [
-      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-      [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
-    ];
-    const CUBE_EDGES = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-
-    const PYRAMID_VERTICES = [[0, -1.2, 0], [-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]];
-    const PYRAMID_EDGES = [[0,1],[0,2],[0,3],[0,4],[1,2],[2,3],[3,4],[4,1]];
-
     const THEMES = [
       { name: "Cyan", color: "#00ffff" },
+      { name: "Doctor Strange", color: "#ff8c00" },
       { name: "Iron Man Gold", color: "#ffcc00" },
       { name: "Matrix Green", color: "#00ff88" }
     ];
 
-    // Web Audio API สำหรับเสียงเอฟเฟกต์ Jarvis
     let audioCtx = null;
     function playSfx(type) {
       try {
@@ -138,21 +121,21 @@
           osc.type = "sine";
           osc.frequency.setValueAtTime(880, now);
           osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
-          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.setValueAtTime(0.1, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
           osc.start(now); osc.stop(now + 0.1);
-        } else if (type === "lock") {
+        } else if (type === "clear") {
           osc.type = "triangle";
-          osc.frequency.setValueAtTime(440, now);
-          osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-          osc.start(now); osc.stop(now + 0.14);
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now); osc.stop(now + 0.24);
         } else if (type === "score") {
           osc.type = "sine";
           osc.frequency.setValueAtTime(660, now);
           osc.frequency.setValueAtTime(990, now + 0.06);
-          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.setValueAtTime(0.14, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
           osc.start(now); osc.stop(now + 0.18);
         }
@@ -161,23 +144,25 @@
 
     let handLandmarker = undefined;
     let lastVideoTime = -1;
-    let currentMode = "hologram";
-    let currentShape = "none";
-    let isLocked = false;
+    let currentMode = "freedraw";
     let themeIdx = 0;
     let lastPinchTime = 0;
     let lastThemeTime = 0;
     let animTick = 0;
-    let wristHistory = [];
-    let smoothBox = { x: 0, y: 0, size: 100, angle: 0, initialized: false };
-    const EMA_ALPHA = 0.25;
 
-    // สถานะ Mini-Game
+    // เส้นวาดอิสระ (Freehand Strokes)
+    let strokes = [];
+    let activeStroke = null;
+
+    // ตรวจจับการโบกมือไปมา 3 ครั้ง (นับจำนวนครั้งที่เปลี่ยนทิศทางซ้าย-ขวา)
+    let waveSamples = [];
+
+    // Mini-Game
     let gameScore = 0;
-    let gameTarget = { x: 0.5, y: 0.45, r: 36 };
+    let gameTarget = { x: 0.5, y: 0.45, r: 34 };
     let gameEndTime = 0;
 
-    // สถานะ Jarvis Dashboard (Pomodoro 25:00)
+    // Jarvis Dashboard
     let pomoSeconds = 25 * 60;
     let pomoRunning = false;
     let lastPomoTick = performance.now();
@@ -188,17 +173,19 @@
     const statusText = document.getElementById("status-text");
     const gestureLive = document.getElementById("gesture-live");
     const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
-    const shapeButtons = Array.from(document.querySelectorAll(".shape-btn"));
-    const shapeMenuEl = document.getElementById("shape-menu");
-    const allMenuButtons = [...modeButtons, ...shapeButtons];
 
     function getThemeColor() { return THEMES[themeIdx].color; }
     function applyTheme() { document.documentElement.style.setProperty("--hud-color", getThemeColor()); }
 
+    function clearAllDrawings() {
+      strokes = [];
+      activeStroke = null;
+      playSfx("clear");
+    }
+
     function setActiveMode(mode) {
       currentMode = mode;
       modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
-      shapeMenuEl.style.display = mode === "hologram" ? "flex" : "none";
       if (mode === "game") {
         gameScore = 0;
         gameEndTime = performance.now() + 30000;
@@ -207,25 +194,11 @@
       playSfx("pinch");
     }
 
-    function setActiveShape(shape) {
-      currentShape = shape;
-      if (shape === "none") {
-        isLocked = false;
-        smoothBox.initialized = false;
-      }
-      shapeButtons.forEach((b) => b.classList.toggle("active", b.dataset.shape === shape));
-      playSfx("pinch");
-    }
-
     modeButtons.forEach((b) => b.addEventListener("click", () => setActiveMode(b.dataset.mode)));
-    shapeButtons.forEach((b) => b.addEventListener("click", () => setActiveShape(b.dataset.shape)));
+    document.getElementById("clearAllBtn").addEventListener("click", clearAllDrawings);
 
     function spawnTarget() {
-      gameTarget = {
-        x: 0.2 + Math.random() * 0.6,
-        y: 0.25 + Math.random() * 0.45,
-        r: 34
-      };
+      gameTarget = { x: 0.2 + Math.random() * 0.6, y: 0.25 + Math.random() * 0.45, r: 34 };
     }
 
     function setStatus(msg, liveMsg = null, isError = false) {
@@ -266,12 +239,34 @@
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
         video.srcObject = stream;
         await video.play();
-        setStatus("พร้อมใช้งาน — เลือกโหมดหรือรูปทรงด้านล่าง", "ท่าทางปัจจุบัน: รอตรวจจับมือ");
+        setStatus("พร้อมใช้งาน — ชูนิ้วชี้เพื่อวาดอิสระ หรือแบมือเสกวงแหวนเวท", "ท่าทางปัจจุบัน: รอตรวจจับมือ");
         window.requestAnimationFrame(predictWebcam);
       } catch (err) {
         console.error(err);
         setStatus("ไม่สามารถเปิดกล้องได้: " + err.message, null, true);
       }
+    }
+
+    function detectWave3Times(wristX, now) {
+      waveSamples.push({ x: wristX, t: now });
+      waveSamples = waveSamples.filter((p) => now - p.t < 1400);
+      if (waveSamples.length < 10) return false;
+
+      let reversals = 0;
+      let lastDir = 0;
+      for (let i = 1; i < waveSamples.length; i++) {
+        const dx = waveSamples[i].x - waveSamples[i - 1].x;
+        if (Math.abs(dx) > 0.015) {
+          const dir = dx > 0 ? 1 : -1;
+          if (lastDir !== 0 && dir !== lastDir) reversals++;
+          lastDir = dir;
+        }
+      }
+      if (reversals >= 3) {
+        waveSamples = [];
+        return true;
+      }
+      return false;
     }
 
     function detectGesture(landmarks) {
@@ -287,25 +282,20 @@
       const pinkyUp = isFingerUp(20, 18);
 
       const now = performance.now();
-      wristHistory.push({ x: wrist.x, t: now });
-      wristHistory = wristHistory.filter((p) => now - p.t < 700);
-      if (wristHistory.length >= 8) {
-        const xs = wristHistory.map((p) => p.x);
-        if (Math.max(...xs) - Math.min(...xs) > 0.22 && indexUp && middleUp && ringUp && pinkyUp) {
-          wristHistory = [];
-          return "WAVE";
-        }
+      if (indexUp && middleUp && ringUp && pinkyUp && detectWave3Times(wrist.x, now)) {
+        return "WAVE_3X";
       }
 
       if (pinchDist < 0.055) return "PINCH";
       if (!indexUp && !middleUp && !ringUp && !pinkyUp) return "FIST";
+      if (indexUp && !middleUp && !ringUp && !pinkyUp) return "POINT";
       if (indexUp && middleUp && !ringUp && !pinkyUp) return "PEACE";
       if (indexUp && middleUp && ringUp && pinkyUp) return "OPEN_PALM";
       return "OTHER";
     }
 
     function predictWebcam() {
-      animTick += 0.03;
+      animTick += 0.035;
       const now = performance.now();
 
       if (pomoRunning && now - lastPomoTick >= 1000) {
@@ -326,23 +316,41 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             const hands = results.landmarks || [];
-            allMenuButtons.forEach((b) => b.classList.remove("hovered"));
+            modeButtons.forEach((b) => b.classList.remove("hovered"));
 
             let detectedLabel = "ไม่พบมือ";
+            let isDrawingNow = false;
+
+            if (currentMode === "freedraw") {
+              drawSavedStrokes();
+            }
 
             for (const landmarks of hands) {
               drawHandSkeleton(landmarks);
               checkAirPinchMenu(landmarks);
 
               const g = detectGesture(landmarks);
-              if (g === "FIST") {
-                if (!isLocked) playSfx("lock");
-                isLocked = true;
-                detectedLabel = "✊ กำมือ (ล็อกวัตถุ)";
+              if (g === "WAVE_3X") {
+                detectedLabel = "👋 โบกมือ 3 ครั้ง (ยกเลิกทั้งหมด!)";
+                clearAllDrawings();
+              } else if (g === "POINT") {
+                detectedLabel = "☝️ ชูนิ้วชี้ (กำลังวาด)";
+                if (currentMode === "freedraw") {
+                  isDrawingNow = true;
+                  const px = (1 - landmarks[8].x) * canvas.width;
+                  const py = landmarks[8].y * canvas.height;
+                  if (!activeStroke) {
+                    activeStroke = { color: getThemeColor(), points: [{ x: px, y: py }] };
+                    strokes.push(activeStroke);
+                  } else {
+                    activeStroke.points.push({ x: px, y: py });
+                  }
+                }
               } else if (g === "OPEN_PALM") {
-                isLocked = false;
-                detectedLabel = "✋ แบมือ (ปลดล็อก / Repulsor)";
-                if (currentMode === "repulsor") drawRepulsorBeam(landmarks);
+                detectedLabel = "✋ แบมือ (วงแหวนเวท Doctor Strange)";
+                if (currentMode === "freedraw") {
+                  drawDoctorStrangeMandala(landmarks);
+                }
               } else if (g === "PEACE") {
                 detectedLabel = "✌️ ชู 2 นิ้ว (เปลี่ยนสีธีม)";
                 if (now - lastThemeTime > 900) {
@@ -351,9 +359,8 @@
                   applyTheme();
                   playSfx("pinch");
                 }
-              } else if (g === "WAVE") {
-                detectedLabel = "👋 โบกมือ (ซ่อน/รีเซ็ต)";
-                if (currentMode === "hologram") setActiveShape("none");
+              } else if (g === "FIST") {
+                detectedLabel = "✊ กำมือ (หยุดวาด)";
               } else if (g === "PINCH") {
                 detectedLabel = "🤏 จีบนิ้ว (เลือกเมนู)";
                 if (currentMode === "dashboard" && now - lastPinchTime > 700) {
@@ -367,16 +374,10 @@
               }
             }
 
-            if (currentMode === "hologram") {
-              if (currentShape === "none") {
-                setStatus("โหมด 3D Hologram: เลือกรูปทรงด้านล่างก่อนเริ่มวาด", `ท่าทางปัจจุบัน: ${detectedLabel}`);
-              } else {
-                if (hands.length === 2 && !isLocked) updateBoxFromTwoHands(hands[0], hands[1]);
-                if (smoothBox.initialized || isLocked) drawCurrentHologram();
-                setStatus(`กำลังแสดง: ${currentShape.toUpperCase()}${isLocked ? " [ล็อกอยู่]" : ""}`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
-              }
-            } else if (currentMode === "repulsor") {
-              setStatus("โหมด Repulsor: แบมือ 5 นิ้วเพื่อปล่อยแสงพลังงาน", `ท่าทางปัจจุบัน: ${detectedLabel}`);
+            if (!isDrawingNow) activeStroke = null;
+
+            if (currentMode === "freedraw") {
+              setStatus("โหมดวาดอิสระ: ชู 1 นิ้วเพื่อวาด | แบมือเสกวงแหวนเวท | โบก 3 ครั้งล้างจอ", `ท่าทางปัจจุบัน: ${detectedLabel}`);
             } else if (currentMode === "game") {
               drawMiniGame(hands);
               const timeLeft = Math.max(0, Math.ceil((gameEndTime - now) / 1000));
@@ -393,6 +394,71 @@
       window.requestAnimationFrame(predictWebcam);
     }
 
+    function drawSavedStrokes() {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 4;
+      for (const s of strokes) {
+        if (s.points.length < 2) continue;
+        ctx.strokeStyle = s.color;
+        ctx.shadowColor = s.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(s.points[0].x, s.points[0].y);
+        for (let i = 1; i < s.points.length; i++) {
+          ctx.lineTo(s.points[i].x, s.points[i].y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // วงแหวนเวท Doctor Strange (Eldritch Mandala)
+    function drawDoctorStrangeMandala(landmarks) {
+      const palm = landmarks[9];
+      const wrist = landmarks[0];
+      const cx = (1 - palm.x) * canvas.width;
+      const cy = palm.y * canvas.height;
+      const handSize = Math.hypot((palm.x - wrist.x) * canvas.width, (palm.y - wrist.y) * canvas.height);
+      const r = Math.max(70, handSize * 1.45);
+      const magicColor = "#ff9900";
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = magicColor;
+      ctx.shadowColor = "#ff5500";
+      ctx.shadowBlur = 16;
+
+      // วงแหวนนอก + เส้นประอักขระ
+      ctx.save();
+      ctx.rotate(animTick * 0.8);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // สี่เหลี่ยมซ้อนกัน (8 แฉก) หมุนสวนทาง
+      ctx.save();
+      ctx.rotate(-animTick * 1.1);
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 2; k++) {
+        ctx.rotate(Math.PI / 4);
+        const s = r * 0.62;
+        ctx.strokeRect(-s, -s, s * 2, s * 2);
+      }
+      ctx.restore();
+
+      // วงแหวนใน + แกนกลาง
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(255, 160, 0, 0.25)";
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+    }
+
     function checkAirPinchMenu(landmarks) {
       const indexTip = landmarks[8];
       const thumbTip = landmarks[4];
@@ -400,28 +466,26 @@
       const screenY = indexTip.y * window.innerHeight;
       const pinchDist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
 
-      for (const btn of allMenuButtons) {
-        if (btn.offsetParent === null) continue;
+      for (const btn of modeButtons) {
         const rect = btn.getBoundingClientRect();
         if (screenX >= rect.left && screenX <= rect.right && screenY >= rect.top && screenY <= rect.bottom) {
           btn.classList.add("hovered");
           const now = performance.now();
           if (pinchDist < 0.055 && now - lastPinchTime > 600) {
             lastPinchTime = now;
-            if (btn.dataset.mode) setActiveMode(btn.dataset.mode);
-            if (btn.dataset.shape) setActiveShape(btn.dataset.shape);
+            setActiveMode(btn.dataset.mode);
           }
         }
       }
     }
 
+    // ปรับจุดและเส้นมือให้เล็กลง ไม่บังหน้าจอ
     function drawHandSkeleton(landmarks) {
       const color = getThemeColor();
       ctx.save();
+      ctx.globalAlpha = 0.65;
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 8;
+      ctx.lineWidth = 1.2;
 
       ctx.beginPath();
       for (const [s, e] of HAND_CONNECTIONS) {
@@ -437,33 +501,9 @@
         const isTip = tips.has(i);
         ctx.fillStyle = isTip ? "#ffffff" : color;
         ctx.beginPath();
-        ctx.arc(x, y, isTip ? 5 : 3, 0, Math.PI * 2);
+        ctx.arc(x, y, isTip ? 2.5 : 1.5, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.restore();
-    }
-
-    function drawRepulsorBeam(landmarks) {
-      const palm = landmarks[9];
-      const px = (1 - palm.x) * canvas.width;
-      const py = palm.y * canvas.height;
-      const color = getThemeColor();
-
-      ctx.save();
-      const grad = ctx.createRadialGradient(px, py, 5, px, py, 95);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.35, color);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(px, py, 95, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(px, py, 35 + Math.sin(animTick * 4) * 6, 0, Math.PI * 2);
-      ctx.stroke();
       ctx.restore();
     }
 
@@ -479,14 +519,9 @@
         ctx.lineWidth = 3;
         ctx.shadowColor = color;
         ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.arc(tx, ty, gameTarget.r, 0, Math.PI * 2);
-        ctx.stroke();
-
+        ctx.beginPath(); ctx.arc(tx, ty, gameTarget.r, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = color + "55";
-        ctx.beginPath();
-        ctx.arc(tx, ty, gameTarget.r * 0.55, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(tx, ty, gameTarget.r * 0.55, 0, Math.PI * 2); ctx.fill();
 
         for (const hand of hands) {
           const ix = (1 - hand[8].x) * canvas.width;
@@ -520,9 +555,7 @@
       ctx.lineWidth = 2.5;
       ctx.shadowColor = color;
       ctx.shadowBlur = 14;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 120, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 120, 0, Math.PI * 2); ctx.stroke();
 
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
@@ -532,92 +565,6 @@
       ctx.fillStyle = color;
       ctx.font = "bold 22px monospace";
       ctx.fillText(`POMO ${mins}:${secs} ${pomoRunning ? "▶" : "⏸"}`, cx, cy + 32);
-      ctx.restore();
-    }
-
-    function updateBoxFromTwoHands(handA, handB) {
-      const ax = (1 - handA[9].x) * canvas.width;
-      const ay = handA[9].y * canvas.height;
-      const bx = (1 - handB[9].x) * canvas.width;
-      const by = handB[9].y * canvas.height;
-      const cx = (ax + bx) / 2;
-      const cy = (ay + by) / 2;
-      const targetSize = Math.max(35, Math.hypot(bx - ax, by - ay) * 0.35);
-      const targetAngle = Math.atan2(by - ay, bx - ax);
-
-      if (!smoothBox.initialized) {
-        smoothBox = { x: cx, y: cy, size: targetSize, angle: targetAngle, initialized: true };
-      } else {
-        smoothBox.x += (cx - smoothBox.x) * EMA_ALPHA;
-        smoothBox.y += (cy - smoothBox.y) * EMA_ALPHA;
-        smoothBox.size += (targetSize - smoothBox.size) * EMA_ALPHA;
-        smoothBox.angle += (targetAngle - smoothBox.angle) * EMA_ALPHA;
-      }
-    }
-
-    function project3D(vertices, cx, cy, size, rotY, rotX = 0.45) {
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-      return vertices.map(([vx, vy, vz]) => {
-        const x1 = vx * cosY - vz * sinY;
-        const z1 = vx * sinY + vz * cosY;
-        const y2 = vy * cosX - z1 * sinX;
-        const z2 = vy * sinX + z1 * cosX;
-        const p = 3.5 / (3.5 - z2 * 0.5);
-        return [cx + x1 * size * p, cy + y2 * size * p];
-      });
-    }
-
-    function drawWireframe(projected, edges) {
-      ctx.beginPath();
-      for (const [i, j] of edges) {
-        ctx.moveTo(projected[i][0], projected[i][1]);
-        ctx.lineTo(projected[j][0], projected[j][1]);
-      }
-      ctx.stroke();
-      ctx.fillStyle = "#ffffff";
-      for (const [px, py] of projected) ctx.fillRect(px - 3, py - 3, 6, 6);
-    }
-
-    function drawCurrentHologram() {
-      const color = getThemeColor();
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 15;
-
-      if (currentShape === "cube") {
-        drawWireframe(project3D(CUBE_VERTICES, smoothBox.x, smoothBox.y, smoothBox.size, smoothBox.angle), CUBE_EDGES);
-      } else if (currentShape === "pyramid") {
-        drawWireframe(project3D(PYRAMID_VERTICES, smoothBox.x, smoothBox.y, smoothBox.size, smoothBox.angle), PYRAMID_EDGES);
-      } else if (currentShape === "reactor") {
-        const r = smoothBox.size;
-        ctx.beginPath(); ctx.arc(smoothBox.x, smoothBox.y, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(smoothBox.x, smoothBox.y, r * 0.68, 0, Math.PI * 2); ctx.stroke();
-        for (let i = 0; i < 10; i++) {
-          const a = smoothBox.angle + animTick + (i * Math.PI * 2) / 10;
-          ctx.beginPath();
-          ctx.moveTo(smoothBox.x + Math.cos(a) * r * 0.4, smoothBox.y + Math.sin(a) * r * 0.4);
-          ctx.lineTo(smoothBox.x + Math.cos(a) * r * 0.95, smoothBox.y + Math.sin(a) * r * 0.95);
-          ctx.stroke();
-        }
-        ctx.fillStyle = color + "66";
-        ctx.beginPath(); ctx.arc(smoothBox.x, smoothBox.y, r * 0.3, 0, Math.PI * 2); ctx.fill();
-      } else if (currentShape === "rings") {
-        const r = smoothBox.size;
-        for (let k = 0; k < 3; k++) {
-          ctx.save();
-          ctx.translate(smoothBox.x, smoothBox.y);
-          ctx.rotate(smoothBox.angle + animTick * (k % 2 === 0 ? 1 : -1.4) + k * 0.8);
-          ctx.setLineDash([18, 10]);
-          ctx.beginPath();
-          ctx.ellipse(0, 0, r * (1 - k * 0.22), r * (0.45 + k * 0.15), 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
       ctx.restore();
     }
 
