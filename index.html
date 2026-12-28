@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Iron Man Hand AR</title>
+  <title>Iron Man Hand AR — Multi-Mode Suite</title>
   <style>
     :root { --hud-color: #00ffff; --hud-bg: rgba(0, 20, 30, 0.72); }
     body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; color: var(--hud-color); user-select: none; }
@@ -11,41 +11,45 @@
     #overlay { position: absolute; width: 100vw; height: 100vh; z-index: 10; pointer-events: none; }
 
     #status-hud {
-      position: fixed; top: 16px; left: 16px; z-index: 20;
+      position: fixed; top: 14px; left: 14px; z-index: 20;
       background: var(--hud-bg); border: 1px solid var(--hud-color);
-      padding: 10px 14px; border-radius: 8px; font-size: 14px;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px;
       box-shadow: 0 0 12px rgba(0, 255, 255, 0.25);
-      max-width: 56vw; line-height: 1.45;
+      max-width: 52vw; line-height: 1.45;
     }
-    #gesture-live { font-weight: bold; color: #ffffff; margin-top: 4px; }
+    #gesture-live { font-weight: bold; color: #ffffff; margin-top: 3px; }
 
-    #safari-bar { position: fixed; top: 16px; right: 16px; z-index: 20; display: flex; gap: 8px; }
+    #top-right-bar { position: fixed; top: 14px; right: 14px; z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 42vw; }
 
     #gesture-guide {
-      position: fixed; top: 96px; left: 16px; z-index: 20;
+      position: fixed; top: 92px; left: 14px; z-index: 20;
       background: var(--hud-bg); border: 1px solid rgba(0, 255, 255, 0.45);
       padding: 10px 12px; border-radius: 8px; font-size: 12px;
-      line-height: 1.55; max-width: 240px; backdrop-filter: blur(6px);
+      line-height: 1.5; max-width: 235px; backdrop-filter: blur(6px);
     }
     #gesture-guide h4 { margin: 0 0 6px 0; font-size: 13px; color: #fff; border-bottom: 1px solid rgba(0,255,255,0.3); padding-bottom: 4px; }
 
-    #shape-menu {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      z-index: 25; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
-      background: var(--hud-bg); padding: 10px 14px;
+    #bottom-dock {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 8px;
+      max-width: 95vw;
+    }
+    .menu-row {
+      display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+      background: var(--hud-bg); padding: 8px 12px;
       border: 1px solid var(--hud-color); border-radius: 12px;
-      box-shadow: 0 0 18px rgba(0, 255, 255, 0.25);
-      backdrop-filter: blur(6px); max-width: 92vw;
+      box-shadow: 0 0 16px rgba(0, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
     }
     button {
       background: rgba(0, 255, 255, 0.14); border: 1px solid var(--hud-color); color: var(--hud-color);
-      padding: 9px 13px; border-radius: 6px; cursor: pointer; font-size: 13px;
+      padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
       transition: all 0.15s ease;
     }
     button:hover, button.hovered { background: rgba(0, 255, 255, 0.35); transform: scale(1.05); }
     button.active {
       background: var(--hud-color); color: #001820; font-weight: bold;
-      box-shadow: 0 0 14px var(--hud-color);
+      box-shadow: 0 0 12px var(--hud-color);
     }
   </style>
 </head>
@@ -60,25 +64,35 @@
 
   <div id="gesture-guide">
     <h4>คู่มือท่าทางมือ (Gestures)</h4>
-    <div>✋ <b>แบมือ:</b> ปลดล็อก / ควบคุมอิสระ</div>
+    <div>✋ <b>แบมือ:</b> ปลดล็อก / ยิง Repulsor</div>
     <div>✊ <b>กำมือ:</b> ล็อกวัตถุให้อยู่กับที่</div>
-    <div>🤏 <b>จีบนิ้ว:</b> กดเลือกเมนูด้านล่าง</div>
+    <div>🤏 <b>จีบนิ้ว:</b> กดเลือกปุ่มเมนู</div>
     <div>✌️ <b>ชู 2 นิ้ว:</b> เปลี่ยนสีธีมโฮโลแกรม</div>
-    <div>👋 <b>โบกมือ:</b> ซ่อน / ล้างวัตถุ</div>
+    <div>👋 <b>โบกมือ:</b> ซ่อนวัตถุ / รีเซ็ต</div>
   </div>
 
-  <div id="safari-bar">
+  <div id="top-right-bar">
+    <button id="snapshotBtn" type="button">📸 ถ่ายรูป</button>
     <button id="toggleGuideBtn" type="button">ซ่อนคู่มือ</button>
-    <button id="openSafariBtn" type="button">เปิดใน Safari</button>
+    <button id="openSafariBtn" type="button">Safari</button>
     <button id="copyUrlBtn" type="button">คัดลอกลิงก์</button>
   </div>
 
-  <div id="shape-menu">
-    <button class="shape-btn" data-shape="cube" type="button">Cube (กล่อง)</button>
-    <button class="shape-btn" data-shape="pyramid" type="button">Pyramid (พีระมิด)</button>
-    <button class="shape-btn" data-shape="reactor" type="button">Arc Reactor</button>
-    <button class="shape-btn" data-shape="rings" type="button">HUD Rings</button>
-    <button class="shape-btn active" data-shape="none" type="button">ซ่อนวัตถุ (Clear)</button>
+  <div id="bottom-dock">
+    <div id="mode-menu" class="menu-row">
+      <button class="mode-btn active" data-mode="hologram" type="button">🧊 3D Hologram</button>
+      <button class="mode-btn" data-mode="repulsor" type="button">⚡ Repulsor</button>
+      <button class="mode-btn" data-mode="game" type="button">🎯 Mini-Game</button>
+      <button class="mode-btn" data-mode="dashboard" type="button">⏱️ Jarvis HUD</button>
+    </div>
+
+    <div id="shape-menu" class="menu-row">
+      <button class="shape-btn" data-shape="cube" type="button">Cube</button>
+      <button class="shape-btn" data-shape="pyramid" type="button">Pyramid</button>
+      <button class="shape-btn" data-shape="reactor" type="button">Arc Reactor</button>
+      <button class="shape-btn" data-shape="rings" type="button">HUD Rings</button>
+      <button class="shape-btn active" data-shape="none" type="button">ซ่อน (Clear)</button>
+    </div>
   </div>
 
   <script type="module">
@@ -97,20 +111,10 @@
       [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
       [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
     ];
-    const CUBE_EDGES = [
-      [0,1], [1,2], [2,3], [3,0],
-      [4,5], [5,6], [6,7], [7,4],
-      [0,4], [1,5], [2,6], [3,7]
-    ];
+    const CUBE_EDGES = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
 
-    const PYRAMID_VERTICES = [
-      [0, -1.2, 0],
-      [-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]
-    ];
-    const PYRAMID_EDGES = [
-      [0,1], [0,2], [0,3], [0,4],
-      [1,2], [2,3], [3,4], [4,1]
-    ];
+    const PYRAMID_VERTICES = [[0, -1.2, 0], [-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]];
+    const PYRAMID_EDGES = [[0,1],[0,2],[0,3],[0,4],[1,2],[2,3],[3,4],[4,1]];
 
     const THEMES = [
       { name: "Cyan", color: "#00ffff" },
@@ -118,34 +122,89 @@
       { name: "Matrix Green", color: "#00ff88" }
     ];
 
+    // Web Audio API สำหรับเสียงเอฟเฟกต์ Jarvis
+    let audioCtx = null;
+    function playSfx(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === "pinch") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === "lock") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now); osc.stop(now + 0.14);
+        } else if (type === "score") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(990, now + 0.06);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now); osc.stop(now + 0.18);
+        }
+      } catch (_) {}
+    }
+
     let handLandmarker = undefined;
     let lastVideoTime = -1;
-    let currentShape = "none"; // เริ่มต้นยังไม่วาด ให้ผู้ใช้เลือกก่อน
+    let currentMode = "hologram";
+    let currentShape = "none";
     let isLocked = false;
     let themeIdx = 0;
     let lastPinchTime = 0;
     let lastThemeTime = 0;
     let animTick = 0;
-
-    // ตรวจจับการโบกมือ (Wave) จากประวัติตำแหน่ง X ของข้อมือ
     let wristHistory = [];
     let smoothBox = { x: 0, y: 0, size: 100, angle: 0, initialized: false };
     const EMA_ALPHA = 0.25;
+
+    // สถานะ Mini-Game
+    let gameScore = 0;
+    let gameTarget = { x: 0.5, y: 0.45, r: 36 };
+    let gameEndTime = 0;
+
+    // สถานะ Jarvis Dashboard (Pomodoro 25:00)
+    let pomoSeconds = 25 * 60;
+    let pomoRunning = false;
+    let lastPomoTick = performance.now();
 
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("overlay");
     const ctx = canvas.getContext("2d");
     const statusText = document.getElementById("status-text");
     const gestureLive = document.getElementById("gesture-live");
+    const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
     const shapeButtons = Array.from(document.querySelectorAll(".shape-btn"));
+    const shapeMenuEl = document.getElementById("shape-menu");
+    const allMenuButtons = [...modeButtons, ...shapeButtons];
 
-    function getThemeColor() {
-      return THEMES[themeIdx].color;
-    }
+    function getThemeColor() { return THEMES[themeIdx].color; }
+    function applyTheme() { document.documentElement.style.setProperty("--hud-color", getThemeColor()); }
 
-    function applyTheme() {
-      const c = getThemeColor();
-      document.documentElement.style.setProperty("--hud-color", c);
+    function setActiveMode(mode) {
+      currentMode = mode;
+      modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      shapeMenuEl.style.display = mode === "hologram" ? "flex" : "none";
+      if (mode === "game") {
+        gameScore = 0;
+        gameEndTime = performance.now() + 30000;
+        spawnTarget();
+      }
+      playSfx("pinch");
     }
 
     function setActiveShape(shape) {
@@ -154,14 +213,20 @@
         isLocked = false;
         smoothBox.initialized = false;
       }
-      shapeButtons.forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.shape === shape);
-      });
+      shapeButtons.forEach((b) => b.classList.toggle("active", b.dataset.shape === shape));
+      playSfx("pinch");
     }
 
-    shapeButtons.forEach((btn) => {
-      btn.addEventListener("click", () => setActiveShape(btn.dataset.shape));
-    });
+    modeButtons.forEach((b) => b.addEventListener("click", () => setActiveMode(b.dataset.mode)));
+    shapeButtons.forEach((b) => b.addEventListener("click", () => setActiveShape(b.dataset.shape)));
+
+    function spawnTarget() {
+      gameTarget = {
+        x: 0.2 + Math.random() * 0.6,
+        y: 0.25 + Math.random() * 0.45,
+        r: 34
+      };
+    }
 
     function setStatus(msg, liveMsg = null, isError = false) {
       statusText.textContent = msg;
@@ -198,13 +263,10 @@
       }
       try {
         setStatus("กำลังขออนุญาตเปิดกล้อง...");
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
-          audio: false
-        });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
         video.srcObject = stream;
         await video.play();
-        setStatus("พร้อมใช้งาน — เลือกรูปทรงด้านล่างก่อนเริ่มวาด", "ท่าทางปัจจุบัน: รอตรวจจับมือ");
+        setStatus("พร้อมใช้งาน — เลือกโหมดหรือรูปทรงด้านล่าง", "ท่าทางปัจจุบัน: รอตรวจจับมือ");
         window.requestAnimationFrame(predictWebcam);
       } catch (err) {
         console.error(err);
@@ -212,7 +274,6 @@
       }
     }
 
-    // วิเคราะห์ท่าทางมือพื้นฐาน
     function detectGesture(landmarks) {
       const wrist = landmarks[0];
       const thumbTip = landmarks[4];
@@ -225,14 +286,12 @@
       const ringUp = isFingerUp(16, 14);
       const pinkyUp = isFingerUp(20, 18);
 
-      // ตรวจจับการโบกมือ (ข้อมือแกว่งซ้าย-ขวาเร็วๆ)
       const now = performance.now();
       wristHistory.push({ x: wrist.x, t: now });
       wristHistory = wristHistory.filter((p) => now - p.t < 700);
       if (wristHistory.length >= 8) {
         const xs = wristHistory.map((p) => p.x);
-        const span = Math.max(...xs) - Math.min(...xs);
-        if (span > 0.22 && indexUp && middleUp && ringUp && pinkyUp) {
+        if (Math.max(...xs) - Math.min(...xs) > 0.22 && indexUp && middleUp && ringUp && pinkyUp) {
           wristHistory = [];
           return "WAVE";
         }
@@ -247,6 +306,13 @@
 
     function predictWebcam() {
       animTick += 0.03;
+      const now = performance.now();
+
+      if (pomoRunning && now - lastPomoTick >= 1000) {
+        lastPomoTick = now;
+        if (pomoSeconds > 0) pomoSeconds--;
+      }
+
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
         if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
           canvas.width = video.videoWidth;
@@ -256,14 +322,13 @@
         if (video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
           try {
-            const results = handLandmarker.detectForVideo(video, performance.now());
+            const results = handLandmarker.detectForVideo(video, now);
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             const hands = results.landmarks || [];
-            shapeButtons.forEach((b) => b.classList.remove("hovered"));
+            allMenuButtons.forEach((b) => b.classList.remove("hovered"));
 
             let detectedLabel = "ไม่พบมือ";
-            const now = performance.now();
 
             for (const landmarks of hands) {
               drawHandSkeleton(landmarks);
@@ -271,39 +336,54 @@
 
               const g = detectGesture(landmarks);
               if (g === "FIST") {
+                if (!isLocked) playSfx("lock");
                 isLocked = true;
-                detectedLabel = "✊ กำมือ (ล็อกตำแหน่งวัตถุ)";
+                detectedLabel = "✊ กำมือ (ล็อกวัตถุ)";
               } else if (g === "OPEN_PALM") {
                 isLocked = false;
-                detectedLabel = "✋ แบมือ (ปลดล็อก / ควบคุมอิสระ)";
+                detectedLabel = "✋ แบมือ (ปลดล็อก / Repulsor)";
+                if (currentMode === "repulsor") drawRepulsorBeam(landmarks);
               } else if (g === "PEACE") {
                 detectedLabel = "✌️ ชู 2 นิ้ว (เปลี่ยนสีธีม)";
                 if (now - lastThemeTime > 900) {
                   lastThemeTime = now;
                   themeIdx = (themeIdx + 1) % THEMES.length;
                   applyTheme();
+                  playSfx("pinch");
                 }
               } else if (g === "WAVE") {
-                detectedLabel = "👋 โบกมือ (ซ่อนวัตถุ)";
-                setActiveShape("none");
+                detectedLabel = "👋 โบกมือ (ซ่อน/รีเซ็ต)";
+                if (currentMode === "hologram") setActiveShape("none");
               } else if (g === "PINCH") {
                 detectedLabel = "🤏 จีบนิ้ว (เลือกเมนู)";
+                if (currentMode === "dashboard" && now - lastPinchTime > 700) {
+                  lastPinchTime = now;
+                  pomoRunning = !pomoRunning;
+                  lastPomoTick = now;
+                  playSfx("pinch");
+                }
               } else {
                 detectedLabel = "🖐️ กำลังขยับมือ";
               }
             }
 
-            if (currentShape === "none") {
-              setStatus("กรุณาเลือกรูปทรงจากเมนูด้านล่าง (แตะ หรือ ชี้+จีบนิ้ว)", `ท่าทางปัจจุบัน: ${detectedLabel}`);
-            } else {
-              if (hands.length === 2 && !isLocked) {
-                updateBoxFromTwoHands(hands[0], hands[1]);
+            if (currentMode === "hologram") {
+              if (currentShape === "none") {
+                setStatus("โหมด 3D Hologram: เลือกรูปทรงด้านล่างก่อนเริ่มวาด", `ท่าทางปัจจุบัน: ${detectedLabel}`);
+              } else {
+                if (hands.length === 2 && !isLocked) updateBoxFromTwoHands(hands[0], hands[1]);
+                if (smoothBox.initialized || isLocked) drawCurrentHologram();
+                setStatus(`กำลังแสดง: ${currentShape.toUpperCase()}${isLocked ? " [ล็อกอยู่]" : ""}`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
               }
-              if (smoothBox.initialized || isLocked) {
-                drawCurrentHologram();
-              }
-              const lockText = isLocked ? " [ล็อกอยู่]" : "";
-              setStatus(`กำลังแสดง: ${currentShape.toUpperCase()}${lockText}`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
+            } else if (currentMode === "repulsor") {
+              setStatus("โหมด Repulsor: แบมือ 5 นิ้วเพื่อปล่อยแสงพลังงาน", `ท่าทางปัจจุบัน: ${detectedLabel}`);
+            } else if (currentMode === "game") {
+              drawMiniGame(hands);
+              const timeLeft = Math.max(0, Math.ceil((gameEndTime - now) / 1000));
+              setStatus(`Mini-Game | คะแนน: ${gameScore} | เวลา: ${timeLeft} วิ`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
+            } else if (currentMode === "dashboard") {
+              drawJarvisDashboard();
+              setStatus("Jarvis HUD: จีบนิ้วกลางอากาศเพื่อเริ่ม/หยุดตัวจับเวลา", `ท่าทางปัจจุบัน: ${detectedLabel}`);
             }
           } catch (err) {
             console.error("Detection error:", err);
@@ -320,14 +400,16 @@
       const screenY = indexTip.y * window.innerHeight;
       const pinchDist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
 
-      for (const btn of shapeButtons) {
+      for (const btn of allMenuButtons) {
+        if (btn.offsetParent === null) continue;
         const rect = btn.getBoundingClientRect();
         if (screenX >= rect.left && screenX <= rect.right && screenY >= rect.top && screenY <= rect.bottom) {
           btn.classList.add("hovered");
           const now = performance.now();
           if (pinchDist < 0.055 && now - lastPinchTime > 600) {
             lastPinchTime = now;
-            setActiveShape(btn.dataset.shape);
+            if (btn.dataset.mode) setActiveMode(btn.dataset.mode);
+            if (btn.dataset.shape) setActiveShape(btn.dataset.shape);
           }
         }
       }
@@ -342,33 +424,114 @@
       ctx.shadowBlur = 8;
 
       ctx.beginPath();
-      for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
-        const p1 = landmarks[startIdx];
-        const p2 = landmarks[endIdx];
-        ctx.moveTo((1 - p1.x) * canvas.width, p1.y * canvas.height);
-        ctx.lineTo((1 - p2.x) * canvas.width, p2.y * canvas.height);
+      for (const [s, e] of HAND_CONNECTIONS) {
+        ctx.moveTo((1 - landmarks[s].x) * canvas.width, landmarks[s].y * canvas.height);
+        ctx.lineTo((1 - landmarks[e].x) * canvas.width, landmarks[e].y * canvas.height);
       }
       ctx.stroke();
 
-      const tipIndices = new Set([4, 8, 12, 16, 20]);
+      const tips = new Set([4, 8, 12, 16, 20]);
       for (let i = 0; i < landmarks.length; i++) {
         const x = (1 - landmarks[i].x) * canvas.width;
         const y = landmarks[i].y * canvas.height;
-        const isTip = tipIndices.has(i);
-
+        const isTip = tips.has(i);
         ctx.fillStyle = isTip ? "#ffffff" : color;
         ctx.beginPath();
         ctx.arc(x, y, isTip ? 5 : 3, 0, Math.PI * 2);
         ctx.fill();
-
-        if (isTip) {
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(x, y, 9, 0, Math.PI * 2);
-          ctx.stroke();
-        }
       }
+      ctx.restore();
+    }
+
+    function drawRepulsorBeam(landmarks) {
+      const palm = landmarks[9];
+      const px = (1 - palm.x) * canvas.width;
+      const py = palm.y * canvas.height;
+      const color = getThemeColor();
+
+      ctx.save();
+      const grad = ctx.createRadialGradient(px, py, 5, px, py, 95);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.35, color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, 95, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, 35 + Math.sin(animTick * 4) * 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMiniGame(hands) {
+      const now = performance.now();
+      const tx = gameTarget.x * canvas.width;
+      const ty = gameTarget.y * canvas.height;
+      const color = getThemeColor();
+
+      ctx.save();
+      if (now < gameEndTime) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.arc(tx, ty, gameTarget.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = color + "55";
+        ctx.beginPath();
+        ctx.arc(tx, ty, gameTarget.r * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (const hand of hands) {
+          const ix = (1 - hand[8].x) * canvas.width;
+          const iy = hand[8].y * canvas.height;
+          if (Math.hypot(ix - tx, iy - ty) < gameTarget.r + 12) {
+            gameScore++;
+            playSfx("score");
+            spawnTarget();
+            break;
+          }
+        }
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`หมดเวลา! คะแนนรวม: ${gameScore}`, canvas.width / 2, canvas.height / 2);
+      }
+      ctx.restore();
+    }
+
+    function drawJarvisDashboard() {
+      const color = getThemeColor();
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 - 20;
+      const nowStr = new Date().toLocaleTimeString("th-TH", { hour12: false });
+      const mins = String(Math.floor(pomoSeconds / 60)).padStart(2, "0");
+      const secs = String(pomoSeconds % 60).padStart(2, "0");
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "bold 34px monospace";
+      ctx.fillText(nowStr, cx, cy - 10);
+
+      ctx.fillStyle = color;
+      ctx.font = "bold 22px monospace";
+      ctx.fillText(`POMO ${mins}:${secs} ${pomoRunning ? "▶" : "⏸"}`, cx, cy + 32);
       ctx.restore();
     }
 
@@ -377,11 +540,9 @@
       const ay = handA[9].y * canvas.height;
       const bx = (1 - handB[9].x) * canvas.width;
       const by = handB[9].y * canvas.height;
-
       const cx = (ax + bx) / 2;
       const cy = (ay + by) / 2;
-      const dist = Math.hypot(bx - ax, by - ay);
-      const targetSize = Math.max(35, dist * 0.35);
+      const targetSize = Math.max(35, Math.hypot(bx - ax, by - ay) * 0.35);
       const targetAngle = Math.atan2(by - ay, bx - ax);
 
       if (!smoothBox.initialized) {
@@ -402,8 +563,8 @@
         const z1 = vx * sinY + vz * cosY;
         const y2 = vy * cosX - z1 * sinX;
         const z2 = vy * sinX + z1 * cosX;
-        const perspective = 3.5 / (3.5 - z2 * 0.5);
-        return [cx + x1 * size * perspective, cy + y2 * size * perspective];
+        const p = 3.5 / (3.5 - z2 * 0.5);
+        return [cx + x1 * size * p, cy + y2 * size * p];
       });
     }
 
@@ -415,9 +576,7 @@
       }
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      for (const [px, py] of projected) {
-        ctx.fillRect(px - 3, py - 3, 6, 6);
-      }
+      for (const [px, py] of projected) ctx.fillRect(px - 3, py - 3, 6, 6);
     }
 
     function drawCurrentHologram() {
@@ -429,20 +588,14 @@
       ctx.shadowBlur = 15;
 
       if (currentShape === "cube") {
-        const pts = project3D(CUBE_VERTICES, smoothBox.x, smoothBox.y, smoothBox.size, smoothBox.angle);
-        drawWireframe(pts, CUBE_EDGES);
+        drawWireframe(project3D(CUBE_VERTICES, smoothBox.x, smoothBox.y, smoothBox.size, smoothBox.angle), CUBE_EDGES);
       } else if (currentShape === "pyramid") {
-        const pts = project3D(PYRAMID_VERTICES, smoothBox.x, smoothBox.y, smoothBox.size, smoothBox.angle);
-        drawWireframe(pts, PYRAMID_EDGES);
+        drawWireframe(project3D(PYRAMID_VERTICES, smoothBox.x, smoothBox.y, smoothBox.size, smoothBox.angle), PYRAMID_EDGES);
       } else if (currentShape === "reactor") {
         const r = smoothBox.size;
-        ctx.beginPath();
-        ctx.arc(smoothBox.x, smoothBox.y, r, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(smoothBox.x, smoothBox.y, r, 0, Math.PI * 2); ctx.stroke();
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(smoothBox.x, smoothBox.y, r * 0.68, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(smoothBox.x, smoothBox.y, r * 0.68, 0, Math.PI * 2); ctx.stroke();
         for (let i = 0; i < 10; i++) {
           const a = smoothBox.angle + animTick + (i * Math.PI * 2) / 10;
           ctx.beginPath();
@@ -451,9 +604,7 @@
           ctx.stroke();
         }
         ctx.fillStyle = color + "66";
-        ctx.beginPath();
-        ctx.arc(smoothBox.x, smoothBox.y, r * 0.3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(smoothBox.x, smoothBox.y, r * 0.3, 0, Math.PI * 2); ctx.fill();
       } else if (currentShape === "rings") {
         const r = smoothBox.size;
         for (let k = 0; k < 3; k++) {
@@ -470,6 +621,24 @@
       ctx.restore();
     }
 
+    document.getElementById("snapshotBtn").addEventListener("click", () => {
+      if (!canvas.width || !canvas.height) return;
+      const snap = document.createElement("canvas");
+      snap.width = canvas.width;
+      snap.height = canvas.height;
+      const sctx = snap.getContext("2d");
+      sctx.save();
+      sctx.scale(-1, 1);
+      sctx.drawImage(video, -snap.width, 0, snap.width, snap.height);
+      sctx.restore();
+      sctx.drawImage(canvas, 0, 0);
+      const a = document.createElement("a");
+      a.download = `ironman-ar-${Date.now()}.png`;
+      a.href = snap.toDataURL("image/png");
+      a.click();
+      playSfx("score");
+    });
+
     const guideEl = document.getElementById("gesture-guide");
     const toggleGuideBtn = document.getElementById("toggleGuideBtn");
     toggleGuideBtn.addEventListener("click", () => {
@@ -478,9 +647,7 @@
       toggleGuideBtn.textContent = hidden ? "ซ่อนคู่มือ" : "แสดงคู่มือ";
     });
 
-    document.getElementById("openSafariBtn").addEventListener("click", () => {
-      window.location.href = window.location.href;
-    });
+    document.getElementById("openSafariBtn").addEventListener("click", () => { window.location.href = window.location.href; });
     document.getElementById("copyUrlBtn").addEventListener("click", () => {
       navigator.clipboard.writeText(window.location.href);
       alert("คัดลอกลิงก์แล้ว");
