@@ -46,6 +46,27 @@
       background: var(--hud-color); color: #001820; font-weight: bold;
       box-shadow: 0 0 12px var(--hud-color);
     }
+
+    #quiz-editor {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: rgba(0, 10, 18, 0.88); backdrop-filter: blur(8px);
+      justify-content: center; align-items: center; padding: 16px;
+    }
+    #quiz-editor-box {
+      background: #041824; border: 1px solid var(--hud-color); border-radius: 12px;
+      padding: 18px; width: min(520px, 94vw); max-height: 85vh; overflow-y: auto;
+      color: #fff; box-shadow: 0 0 24px rgba(0, 255, 255, 0.25);
+    }
+    #quiz-editor-box h3 { margin: 0 0 10px 0; color: var(--hud-color); }
+    #quiz-editor-box input, #quiz-editor-box select {
+      width: 100%; box-sizing: border-box; margin: 4px 0 8px 0; padding: 8px;
+      background: rgba(0, 255, 255, 0.08); border: 1px solid rgba(0, 255, 255, 0.4);
+      color: #fff; border-radius: 6px; font-size: 13px;
+    }
+    .quiz-item-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 6px 8px; border-bottom: 1px solid rgba(0, 255, 255, 0.2); font-size: 12px;
+    }
   </style>
 </head>
 <body>
@@ -72,6 +93,30 @@
     <button class="mode-btn" data-mode="game" type="button">🎯 Mini-Game</button>
     <button class="mode-btn" data-mode="quiz" type="button">🎓 AR Quiz</button>
     <button class="mode-btn" data-mode="dashboard" type="button">⏱️ Jarvis HUD</button>
+    <button id="openQuizEditorBtn" type="button" style="display:none;">📝 สร้างข้อสอบ</button>
+  </div>
+
+  <div id="quiz-editor">
+    <div id="quiz-editor-box">
+      <h3>📝 สร้างและแชร์ข้อสอบ AR Quiz</h3>
+      <input id="qInput" type="text" placeholder="พิมพ์คำถาม...">
+      <input id="c0Input" type="text" placeholder="ตัวเลือก ก.">
+      <input id="c1Input" type="text" placeholder="ตัวเลือก ข.">
+      <input id="c2Input" type="text" placeholder="ตัวเลือก ค.">
+      <input id="c3Input" type="text" placeholder="ตัวเลือก ง.">
+      <select id="ansSelect">
+        <option value="0">เฉลย: ก.</option>
+        <option value="1">เฉลย: ข.</option>
+        <option value="2">เฉลย: ค.</option>
+        <option value="3">เฉลย: ง.</option>
+      </select>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button id="addQuestionBtn" type="button">➕ เพิ่มคำถาม</button>
+        <button id="shareQuizBtn" type="button">🔗 คัดลอกลิงก์ข้อสอบ</button>
+        <button id="closeQuizEditorBtn" type="button">ปิด</button>
+      </div>
+      <div id="quiz-list"></div>
+    </div>
   </div>
 
   <script type="module">
@@ -158,14 +203,22 @@
     let pomoRunning = false;
     let lastPomoTick = performance.now();
 
-    // AR Quiz
-    const QUIZ_DATA = [
+    // AR Quiz (โหลดจาก URL ?quiz=... หรือ localStorage หรือค่าเริ่มต้น)
+    const DEFAULT_QUIZ = [
       { q: "1. ดาวเคราะห์ดวงใดอยู่ใกล้ดวงอาทิตย์ที่สุด?", choices: ["ก. โลก", "ข. ดาวพุธ", "ค. ดาวศุกร์", "ง. ดาวอังคาร"], ans: 1 },
       { q: "2. 12 × 8 เท่ากับเท่าไหร่?", choices: ["ก. 84", "ข. 92", "ค. 96", "ง. 108"], ans: 2 },
-      { q: "3. ก๊าซที่พืชใช้ในการสังเคราะห์แสงคือ?", choices: ["ก. ออกซิเจน", "ข. ไนโตรเจน", "ค. คาร์บอนไดออกไซด์", "ง. ไฮโดรเจน"], ans: 2 },
-      { q: "4. รูปทรงที่มี 3 ด้าน 3 มุม คือรูปใด?", choices: ["ก. สามเหลี่ยม", "ข. สี่เหลี่ยม", "ค. วงกลม", "ง. ห้าเหลี่ยม"], ans: 0 },
-      { q: "5. น้ำเดือดที่อุณหภูมิกี่องศาเซลเซียส?", choices: ["ก. 50°C", "ข. 80°C", "ค. 100°C", "ง. 120°C"], ans: 2 }
+      { q: "3. ก๊าซที่พืชใช้ในการสังเคราะห์แสงคือ?", choices: ["ก. ออกซิเจน", "ข. ไนโตรเจน", "ค. คาร์บอนไดออกไซด์", "ง. ไฮโดรเจน"], ans: 2 }
     ];
+    let QUIZ_DATA = [...DEFAULT_QUIZ];
+    try {
+      const urlQuiz = new URLSearchParams(window.location.search).get("quiz");
+      if (urlQuiz) {
+        QUIZ_DATA = JSON.parse(decodeURIComponent(escape(atob(urlQuiz))));
+      } else {
+        const saved = localStorage.getItem("ar_quiz_data");
+        if (saved) QUIZ_DATA = JSON.parse(saved);
+      }
+    } catch (_) {}
     let quizIdx = 0;
     let quizScore = 0;
     let quizFeedback = "";
@@ -214,9 +267,11 @@
       for (let i = 0; i < 3; i++) spawnTarget();
     }
 
+    const openQuizEditorBtn = document.getElementById("openQuizEditorBtn");
     function setActiveMode(mode) {
       currentMode = mode;
       modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      openQuizEditorBtn.style.display = mode === "quiz" ? "block" : "none";
       if (mode === "game") startMiniGame();
       if (mode === "quiz") { quizIdx = 0; quizScore = 0; quizFeedback = ""; }
       playSfx("pinch");
@@ -763,6 +818,54 @@
       ctx.fillText(`POMO ${mins}:${secs} ${pomoRunning ? "▶" : "⏸"}`, cx, cy + 32);
       ctx.restore();
     }
+
+    // Quiz Editor Logic
+    const quizEditor = document.getElementById("quiz-editor");
+    const quizListEl = document.getElementById("quiz-list");
+    function renderQuizList() {
+      quizListEl.innerHTML = "";
+      QUIZ_DATA.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "quiz-item-row";
+        row.innerHTML = `<span>${idx + 1}. ${item.q}</span>`;
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "ลบ";
+        delBtn.onclick = () => {
+          QUIZ_DATA.splice(idx, 1);
+          localStorage.setItem("ar_quiz_data", JSON.stringify(QUIZ_DATA));
+          renderQuizList();
+        };
+        row.appendChild(delBtn);
+        quizListEl.appendChild(row);
+      });
+    }
+    openQuizEditorBtn.addEventListener("click", () => {
+      renderQuizList();
+      quizEditor.style.display = "flex";
+    });
+    document.getElementById("closeQuizEditorBtn").addEventListener("click", () => {
+      quizEditor.style.display = "none";
+      quizIdx = 0; quizScore = 0;
+    });
+    document.getElementById("addQuestionBtn").addEventListener("click", () => {
+      const q = document.getElementById("qInput").value.trim();
+      const c0 = document.getElementById("c0Input").value.trim();
+      const c1 = document.getElementById("c1Input").value.trim();
+      const c2 = document.getElementById("c2Input").value.trim();
+      const c3 = document.getElementById("c3Input").value.trim();
+      const ans = parseInt(document.getElementById("ansSelect").value, 10);
+      if (!q || !c0 || !c1 || !c2 || !c3) return alert("กรุณากรอกคำถามและตัวเลือกให้ครบ 4 ข้อครับ");
+      QUIZ_DATA.push({ q, choices: [`ก. ${c0}`, `ข. ${c1}`, `ค. ${c2}`, `ง. ${c3}`], ans });
+      localStorage.setItem("ar_quiz_data", JSON.stringify(QUIZ_DATA));
+      ["qInput", "c0Input", "c1Input", "c2Input", "c3Input"].forEach((id) => document.getElementById(id).value = "");
+      renderQuizList();
+    });
+    document.getElementById("shareQuizBtn").addEventListener("click", () => {
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(QUIZ_DATA))));
+      const shareUrl = `${window.location.origin}${window.location.pathname}?quiz=${encoded}`;
+      navigator.clipboard.writeText(shareUrl);
+      alert("คัดลอกลิงก์ข้อสอบแล้ว! ส่งให้นักเรียนเปิดเล่นได้เลย");
+    });
   </script>
 </body>
 </html>
