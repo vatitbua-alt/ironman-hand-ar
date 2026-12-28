@@ -4,11 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Iron Man Hand AR</title>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.js"></script>
   <style>
-    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
+    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; color: #00ffff; }
     #webcam { position: absolute; width: 100vw; height: 100vh; object-fit: cover; transform: scaleX(-1); }
     #overlay { position: absolute; width: 100vw; height: 100vh; z-index: 10; pointer-events: none; }
+    #status-hud {
+      position: fixed; top: 20px; left: 20px; z-index: 20;
+      background: rgba(0, 20, 30, 0.75); border: 1px solid #00ffff;
+      padding: 10px 15px; border-radius: 5px; font-size: 14px;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+      max-width: 60vw;
+    }
     #safari-bar { position: fixed; top: 20px; right: 20px; z-index: 20; display: flex; gap: 10px; }
     button { background: rgba(0, 255, 255, 0.2); border: 1px solid #00ffff; color: #00ffff; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; }
     button:hover { background: rgba(0, 255, 255, 0.4); }
@@ -17,6 +23,7 @@
 <body>
   <video id="webcam" autoplay playsinline muted></video>
   <canvas id="overlay"></canvas>
+  <div id="status-hud">กำลังโหลดโมเดล AI...</div>
   <div id="safari-bar">
     <button id="openSafariBtn" type="button">เปิดใน Safari</button>
     <button id="copyUrlBtn" type="button">คัดลอกลิงก์</button>
@@ -26,45 +33,84 @@
     import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/vision_bundle.mjs";
 
     let handLandmarker = undefined;
-    let webcamRunning = false;
+    let lastVideoTime = -1;
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("overlay");
     const ctx = canvas.getContext("2d");
+    const statusHud = document.getElementById("status-hud");
+
+    function setStatus(msg, isError = false) {
+      statusHud.textContent = msg;
+      statusHud.style.borderColor = isError ? "#ff4444" : "#00ffff";
+      statusHud.style.color = isError ? "#ff6666" : "#00ffff";
+    }
 
     // โหลด MediaPipe
     async function createHandLandmarker() {
-      const filesetResolver = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm");
-      handLandmarker = await HandLandmarker.createFromOptions(filesetResolver, {
-        baseOptions: { modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numHands: 1
-      });
-      startWebcam();
+      try {
+        setStatus("กำลังโหลดโมเดล AI...");
+        const filesetResolver = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm"
+        );
+        handLandmarker = await HandLandmarker.createFromOptions(filesetResolver, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 1
+        });
+        startWebcam();
+      } catch (err) {
+        console.error(err);
+        setStatus("โหลดโมเดล AI ไม่สำเร็จ: " + err.message, true);
+      }
     }
     createHandLandmarker();
 
     // เปิดกล้อง
-    function startWebcam() {
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }).then((stream) => {
+    async function startWebcam() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus("เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง (ต้องเปิดผ่าน HTTPS)", true);
+        return;
+      }
+      try {
+        setStatus("กำลังขออนุญาตเปิดกล้อง...");
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
         video.srcObject = stream;
-        video.addEventListener("loadeddata", predictWebcam);
-      });
+        await video.play();
+        setStatus("พร้อมใช้งาน — ยกมือขึ้นหน้ากล้อง");
+        window.requestAnimationFrame(predictWebcam);
+      } catch (err) {
+        console.error(err);
+        setStatus("ไม่สามารถเปิดกล้องได้: " + err.message, true);
+      }
     }
 
     // วนลูปประมวลผล
     function predictWebcam() {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      if (webcamRunning === false) { webcamRunning = true; }
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
 
-      let startTimeMs = performance.now();
-      const results = handLandmarker.detectForVideo(video, startTimeMs);
+        if (video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+          try {
+            const results = handLandmarker.detectForVideo(video, performance.now());
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      if (results.landmarks && results.landmarks.length > 0) {
-        const landmarks = results.landmarks[0];
-        drawHologramBox(landmarks);
+            if (results.landmarks && results.landmarks.length > 0) {
+              drawHologramBox(results.landmarks[0]);
+            }
+          } catch (err) {
+            console.error("Detection error:", err);
+          }
+        }
       }
       window.requestAnimationFrame(predictWebcam);
     }
@@ -112,7 +158,7 @@
     });
     document.getElementById("copyUrlBtn").addEventListener("click", () => {
       navigator.clipboard.writeText(window.location.href);
-      alert('คัดลอกลิงก์แล้ว');
+      alert("คัดลอกลิงก์แล้ว");
     });
   </script>
 </body>
