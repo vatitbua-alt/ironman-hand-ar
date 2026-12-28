@@ -30,7 +30,7 @@
   </div>
 
   <script type="module">
-    import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/vision_bundle.mjs";
+    import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
     let handLandmarker = undefined;
     let lastVideoTime = -1;
@@ -50,7 +50,7 @@
       try {
         setStatus("กำลังโหลดโมเดล AI...");
         const filesetResolver = await FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm"
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
         );
         handLandmarker = await HandLandmarker.createFromOptions(filesetResolver, {
           baseOptions: {
