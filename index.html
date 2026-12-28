@@ -5,52 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Iron Man Hand AR</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; color: #00ffff; user-select: none; }
+    :root { --hud-color: #00ffff; --hud-bg: rgba(0, 20, 30, 0.72); }
+    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; color: var(--hud-color); user-select: none; }
     #webcam { position: absolute; width: 100vw; height: 100vh; object-fit: cover; transform: scaleX(-1); }
     #overlay { position: absolute; width: 100vw; height: 100vh; z-index: 10; pointer-events: none; }
+
     #status-hud {
-      position: fixed; top: 20px; left: 20px; z-index: 20;
-      background: rgba(0, 20, 30, 0.75); border: 1px solid #00ffff;
-      padding: 10px 15px; border-radius: 5px; font-size: 14px;
-      box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
-      max-width: 55vw;
+      position: fixed; top: 16px; left: 16px; z-index: 20;
+      background: var(--hud-bg); border: 1px solid var(--hud-color);
+      padding: 10px 14px; border-radius: 8px; font-size: 14px;
+      box-shadow: 0 0 12px rgba(0, 255, 255, 0.25);
+      max-width: 56vw; line-height: 1.45;
     }
-    #safari-bar { position: fixed; top: 20px; right: 20px; z-index: 20; display: flex; gap: 10px; }
+    #gesture-live { font-weight: bold; color: #ffffff; margin-top: 4px; }
+
+    #safari-bar { position: fixed; top: 16px; right: 16px; z-index: 20; display: flex; gap: 8px; }
+
+    #gesture-guide {
+      position: fixed; top: 96px; left: 16px; z-index: 20;
+      background: var(--hud-bg); border: 1px solid rgba(0, 255, 255, 0.45);
+      padding: 10px 12px; border-radius: 8px; font-size: 12px;
+      line-height: 1.55; max-width: 240px; backdrop-filter: blur(6px);
+    }
+    #gesture-guide h4 { margin: 0 0 6px 0; font-size: 13px; color: #fff; border-bottom: 1px solid rgba(0,255,255,0.3); padding-bottom: 4px; }
+
     #shape-menu {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-      z-index: 25; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
-      background: rgba(0, 20, 30, 0.65); padding: 10px 14px;
-      border: 1px solid rgba(0, 255, 255, 0.5); border-radius: 12px;
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 25; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+      background: var(--hud-bg); padding: 10px 14px;
+      border: 1px solid var(--hud-color); border-radius: 12px;
       box-shadow: 0 0 18px rgba(0, 255, 255, 0.25);
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px); max-width: 92vw;
     }
     button {
-      background: rgba(0, 255, 255, 0.15); border: 1px solid #00ffff; color: #00ffff;
-      padding: 10px 15px; border-radius: 6px; cursor: pointer; font-size: 14px;
+      background: rgba(0, 255, 255, 0.14); border: 1px solid var(--hud-color); color: var(--hud-color);
+      padding: 9px 13px; border-radius: 6px; cursor: pointer; font-size: 13px;
       transition: all 0.15s ease;
     }
-    button:hover, button.hovered { background: rgba(0, 255, 255, 0.38); transform: scale(1.05); }
+    button:hover, button.hovered { background: rgba(0, 255, 255, 0.35); transform: scale(1.05); }
     button.active {
-      background: rgba(0, 255, 255, 0.85); color: #001820; font-weight: bold;
-      box-shadow: 0 0 14px #00ffff;
+      background: var(--hud-color); color: #001820; font-weight: bold;
+      box-shadow: 0 0 14px var(--hud-color);
     }
   </style>
 </head>
 <body>
   <video id="webcam" autoplay playsinline muted></video>
   <canvas id="overlay"></canvas>
-  <div id="status-hud">กำลังโหลดโมเดล AI...</div>
+
+  <div id="status-hud">
+    <div id="status-text">กำลังโหลดโมเดล AI...</div>
+    <div id="gesture-live">ท่าทางปัจจุบัน: รอตรวจจับมือ</div>
+  </div>
+
+  <div id="gesture-guide">
+    <h4>คู่มือท่าทางมือ (Gestures)</h4>
+    <div>✋ <b>แบมือ:</b> ปลดล็อก / ควบคุมอิสระ</div>
+    <div>✊ <b>กำมือ:</b> ล็อกวัตถุให้อยู่กับที่</div>
+    <div>🤏 <b>จีบนิ้ว:</b> กดเลือกเมนูด้านล่าง</div>
+    <div>✌️ <b>ชู 2 นิ้ว:</b> เปลี่ยนสีธีมโฮโลแกรม</div>
+    <div>👋 <b>โบกมือ:</b> ซ่อน / ล้างวัตถุ</div>
+  </div>
 
   <div id="safari-bar">
+    <button id="toggleGuideBtn" type="button">ซ่อนคู่มือ</button>
     <button id="openSafariBtn" type="button">เปิดใน Safari</button>
     <button id="copyUrlBtn" type="button">คัดลอกลิงก์</button>
   </div>
 
   <div id="shape-menu">
-    <button class="shape-btn active" data-shape="cube" type="button">Cube (กล่อง)</button>
+    <button class="shape-btn" data-shape="cube" type="button">Cube (กล่อง)</button>
     <button class="shape-btn" data-shape="pyramid" type="button">Pyramid (พีระมิด)</button>
     <button class="shape-btn" data-shape="reactor" type="button">Arc Reactor</button>
     <button class="shape-btn" data-shape="rings" type="button">HUD Rings</button>
+    <button class="shape-btn active" data-shape="none" type="button">ซ่อนวัตถุ (Clear)</button>
   </div>
 
   <script type="module">
@@ -84,23 +112,48 @@
       [1,2], [2,3], [3,4], [4,1]
     ];
 
+    const THEMES = [
+      { name: "Cyan", color: "#00ffff" },
+      { name: "Iron Man Gold", color: "#ffcc00" },
+      { name: "Matrix Green", color: "#00ff88" }
+    ];
+
     let handLandmarker = undefined;
     let lastVideoTime = -1;
-    let currentShape = "cube";
+    let currentShape = "none"; // เริ่มต้นยังไม่วาด ให้ผู้ใช้เลือกก่อน
+    let isLocked = false;
+    let themeIdx = 0;
     let lastPinchTime = 0;
+    let lastThemeTime = 0;
     let animTick = 0;
 
-    let smoothBox = { x: 0, y: 0, size: 0, angle: 0, initialized: false };
+    // ตรวจจับการโบกมือ (Wave) จากประวัติตำแหน่ง X ของข้อมือ
+    let wristHistory = [];
+    let smoothBox = { x: 0, y: 0, size: 100, angle: 0, initialized: false };
     const EMA_ALPHA = 0.25;
 
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("overlay");
     const ctx = canvas.getContext("2d");
-    const statusHud = document.getElementById("status-hud");
+    const statusText = document.getElementById("status-text");
+    const gestureLive = document.getElementById("gesture-live");
     const shapeButtons = Array.from(document.querySelectorAll(".shape-btn"));
+
+    function getThemeColor() {
+      return THEMES[themeIdx].color;
+    }
+
+    function applyTheme() {
+      const c = getThemeColor();
+      document.documentElement.style.setProperty("--hud-color", c);
+    }
 
     function setActiveShape(shape) {
       currentShape = shape;
+      if (shape === "none") {
+        isLocked = false;
+        smoothBox.initialized = false;
+      }
       shapeButtons.forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.shape === shape);
       });
@@ -110,10 +163,10 @@
       btn.addEventListener("click", () => setActiveShape(btn.dataset.shape));
     });
 
-    function setStatus(msg, isError = false) {
-      statusHud.textContent = msg;
-      statusHud.style.borderColor = isError ? "#ff4444" : "#00ffff";
-      statusHud.style.color = isError ? "#ff6666" : "#00ffff";
+    function setStatus(msg, liveMsg = null, isError = false) {
+      statusText.textContent = msg;
+      statusText.style.color = isError ? "#ff6666" : getThemeColor();
+      if (liveMsg !== null) gestureLive.textContent = liveMsg;
     }
 
     async function createHandLandmarker() {
@@ -133,14 +186,14 @@
         startWebcam();
       } catch (err) {
         console.error(err);
-        setStatus("โหลดโมเดล AI ไม่สำเร็จ: " + err.message, true);
+        setStatus("โหลดโมเดล AI ไม่สำเร็จ: " + err.message, null, true);
       }
     }
     createHandLandmarker();
 
     async function startWebcam() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setStatus("เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง (ต้องเปิดผ่าน HTTPS)", true);
+        setStatus("เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง (ต้องเปิดผ่าน HTTPS)", null, true);
         return;
       }
       try {
@@ -151,12 +204,45 @@
         });
         video.srcObject = stream;
         await video.play();
-        setStatus("พร้อมใช้งาน — ยกมือ 1 หรือ 2 ข้างขึ้นหน้ากล้อง");
+        setStatus("พร้อมใช้งาน — เลือกรูปทรงด้านล่างก่อนเริ่มวาด", "ท่าทางปัจจุบัน: รอตรวจจับมือ");
         window.requestAnimationFrame(predictWebcam);
       } catch (err) {
         console.error(err);
-        setStatus("ไม่สามารถเปิดกล้องได้: " + err.message, true);
+        setStatus("ไม่สามารถเปิดกล้องได้: " + err.message, null, true);
       }
+    }
+
+    // วิเคราะห์ท่าทางมือพื้นฐาน
+    function detectGesture(landmarks) {
+      const wrist = landmarks[0];
+      const thumbTip = landmarks[4];
+      const indexTip = landmarks[8];
+      const pinchDist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
+
+      const isFingerUp = (tipIdx, pipIdx) => landmarks[tipIdx].y < landmarks[pipIdx].y;
+      const indexUp = isFingerUp(8, 6);
+      const middleUp = isFingerUp(12, 10);
+      const ringUp = isFingerUp(16, 14);
+      const pinkyUp = isFingerUp(20, 18);
+
+      // ตรวจจับการโบกมือ (ข้อมือแกว่งซ้าย-ขวาเร็วๆ)
+      const now = performance.now();
+      wristHistory.push({ x: wrist.x, t: now });
+      wristHistory = wristHistory.filter((p) => now - p.t < 700);
+      if (wristHistory.length >= 8) {
+        const xs = wristHistory.map((p) => p.x);
+        const span = Math.max(...xs) - Math.min(...xs);
+        if (span > 0.22 && indexUp && middleUp && ringUp && pinkyUp) {
+          wristHistory = [];
+          return "WAVE";
+        }
+      }
+
+      if (pinchDist < 0.055) return "PINCH";
+      if (!indexUp && !middleUp && !ringUp && !pinkyUp) return "FIST";
+      if (indexUp && middleUp && !ringUp && !pinkyUp) return "PEACE";
+      if (indexUp && middleUp && ringUp && pinkyUp) return "OPEN_PALM";
+      return "OTHER";
     }
 
     function predictWebcam() {
@@ -176,20 +262,48 @@
             const hands = results.landmarks || [];
             shapeButtons.forEach((b) => b.classList.remove("hovered"));
 
+            let detectedLabel = "ไม่พบมือ";
+            const now = performance.now();
+
             for (const landmarks of hands) {
               drawHandSkeleton(landmarks);
               checkAirPinchMenu(landmarks);
+
+              const g = detectGesture(landmarks);
+              if (g === "FIST") {
+                isLocked = true;
+                detectedLabel = "✊ กำมือ (ล็อกตำแหน่งวัตถุ)";
+              } else if (g === "OPEN_PALM") {
+                isLocked = false;
+                detectedLabel = "✋ แบมือ (ปลดล็อก / ควบคุมอิสระ)";
+              } else if (g === "PEACE") {
+                detectedLabel = "✌️ ชู 2 นิ้ว (เปลี่ยนสีธีม)";
+                if (now - lastThemeTime > 900) {
+                  lastThemeTime = now;
+                  themeIdx = (themeIdx + 1) % THEMES.length;
+                  applyTheme();
+                }
+              } else if (g === "WAVE") {
+                detectedLabel = "👋 โบกมือ (ซ่อนวัตถุ)";
+                setActiveShape("none");
+              } else if (g === "PINCH") {
+                detectedLabel = "🤏 จีบนิ้ว (เลือกเมนู)";
+              } else {
+                detectedLabel = "🖐️ กำลังขยับมือ";
+              }
             }
 
-            if (hands.length === 2) {
-              drawTwoHandHologram(hands[0], hands[1]);
-              setStatus(`โหมด: ${currentShape.toUpperCase()} — กาง/หุบมือย่อ-ขยาย, เอียงมือเพื่อหมุน`);
-            } else if (hands.length === 1) {
-              smoothBox.initialized = false;
-              setStatus(`โหมด: ${currentShape.toUpperCase()} — ชี้และจีบนิ้วที่เมนูล่างเพื่อเปลี่ยนรูปทรง`);
+            if (currentShape === "none") {
+              setStatus("กรุณาเลือกรูปทรงจากเมนูด้านล่าง (แตะ หรือ ชี้+จีบนิ้ว)", `ท่าทางปัจจุบัน: ${detectedLabel}`);
             } else {
-              smoothBox.initialized = false;
-              setStatus("พร้อมใช้งาน — ยกมือ 1 หรือ 2 ข้างขึ้นหน้ากล้อง");
+              if (hands.length === 2 && !isLocked) {
+                updateBoxFromTwoHands(hands[0], hands[1]);
+              }
+              if (smoothBox.initialized || isLocked) {
+                drawCurrentHologram();
+              }
+              const lockText = isLocked ? " [ล็อกอยู่]" : "";
+              setStatus(`กำลังแสดง: ${currentShape.toUpperCase()}${lockText}`, `ท่าทางปัจจุบัน: ${detectedLabel}`);
             }
           } catch (err) {
             console.error("Detection error:", err);
@@ -199,12 +313,9 @@
       window.requestAnimationFrame(predictWebcam);
     }
 
-    // ตรวจจับการชี้และจีบนิ้ว (Pinch) เพื่อกดปุ่มเมนูด้านล่าง
     function checkAirPinchMenu(landmarks) {
       const indexTip = landmarks[8];
       const thumbTip = landmarks[4];
-
-      // แปลงพิกัดนิ้วชี้เป็นพิกัดหน้าจอ (Screen Coordinates)
       const screenX = (1 - indexTip.x) * window.innerWidth;
       const screenY = indexTip.y * window.innerHeight;
       const pinchDist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
@@ -223,10 +334,11 @@
     }
 
     function drawHandSkeleton(landmarks) {
+      const color = getThemeColor();
       ctx.save();
-      ctx.strokeStyle = "#00ffff";
+      ctx.strokeStyle = color;
       ctx.lineWidth = 2.5;
-      ctx.shadowColor = "#00ffff";
+      ctx.shadowColor = color;
       ctx.shadowBlur = 8;
 
       ctx.beginPath();
@@ -244,13 +356,13 @@
         const y = landmarks[i].y * canvas.height;
         const isTip = tipIndices.has(i);
 
-        ctx.fillStyle = isTip ? "#ffffff" : "#00ffff";
+        ctx.fillStyle = isTip ? "#ffffff" : color;
         ctx.beginPath();
         ctx.arc(x, y, isTip ? 5 : 3, 0, Math.PI * 2);
         ctx.fill();
 
         if (isTip) {
-          ctx.strokeStyle = "rgba(0, 255, 255, 0.8)";
+          ctx.strokeStyle = color;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(x, y, 9, 0, Math.PI * 2);
@@ -258,6 +370,28 @@
         }
       }
       ctx.restore();
+    }
+
+    function updateBoxFromTwoHands(handA, handB) {
+      const ax = (1 - handA[9].x) * canvas.width;
+      const ay = handA[9].y * canvas.height;
+      const bx = (1 - handB[9].x) * canvas.width;
+      const by = handB[9].y * canvas.height;
+
+      const cx = (ax + bx) / 2;
+      const cy = (ay + by) / 2;
+      const dist = Math.hypot(bx - ax, by - ay);
+      const targetSize = Math.max(35, dist * 0.35);
+      const targetAngle = Math.atan2(by - ay, bx - ax);
+
+      if (!smoothBox.initialized) {
+        smoothBox = { x: cx, y: cy, size: targetSize, angle: targetAngle, initialized: true };
+      } else {
+        smoothBox.x += (cx - smoothBox.x) * EMA_ALPHA;
+        smoothBox.y += (cy - smoothBox.y) * EMA_ALPHA;
+        smoothBox.size += (targetSize - smoothBox.size) * EMA_ALPHA;
+        smoothBox.angle += (targetAngle - smoothBox.angle) * EMA_ALPHA;
+      }
     }
 
     function project3D(vertices, cx, cy, size, rotY, rotX = 0.45) {
@@ -286,31 +420,12 @@
       }
     }
 
-    function drawTwoHandHologram(handA, handB) {
-      const ax = (1 - handA[9].x) * canvas.width;
-      const ay = handA[9].y * canvas.height;
-      const bx = (1 - handB[9].x) * canvas.width;
-      const by = handB[9].y * canvas.height;
-
-      const cx = (ax + bx) / 2;
-      const cy = (ay + by) / 2;
-      const dist = Math.hypot(bx - ax, by - ay);
-      const targetSize = Math.max(35, dist * 0.35);
-      const targetAngle = Math.atan2(by - ay, bx - ax);
-
-      if (!smoothBox.initialized) {
-        smoothBox = { x: cx, y: cy, size: targetSize, angle: targetAngle, initialized: true };
-      } else {
-        smoothBox.x += (cx - smoothBox.x) * EMA_ALPHA;
-        smoothBox.y += (cy - smoothBox.y) * EMA_ALPHA;
-        smoothBox.size += (targetSize - smoothBox.size) * EMA_ALPHA;
-        smoothBox.angle += (targetAngle - smoothBox.angle) * EMA_ALPHA;
-      }
-
+    function drawCurrentHologram() {
+      const color = getThemeColor();
       ctx.save();
-      ctx.strokeStyle = "#00ffff";
+      ctx.strokeStyle = color;
       ctx.lineWidth = 3;
-      ctx.shadowColor = "#00ffff";
+      ctx.shadowColor = color;
       ctx.shadowBlur = 15;
 
       if (currentShape === "cube") {
@@ -321,17 +436,13 @@
         drawWireframe(pts, PYRAMID_EDGES);
       } else if (currentShape === "reactor") {
         const r = smoothBox.size;
-        // วงแหวนนอก + แกนกลางเรืองแสง
         ctx.beginPath();
         ctx.arc(smoothBox.x, smoothBox.y, r, 0, Math.PI * 2);
         ctx.stroke();
-
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(smoothBox.x, smoothBox.y, r * 0.68, 0, Math.PI * 2);
         ctx.stroke();
-
-        // ซี่พลังงาน 10 แฉกหมุนตามมือ + แอนิเมชัน
         for (let i = 0; i < 10; i++) {
           const a = smoothBox.angle + animTick + (i * Math.PI * 2) / 10;
           ctx.beginPath();
@@ -339,7 +450,7 @@
           ctx.lineTo(smoothBox.x + Math.cos(a) * r * 0.95, smoothBox.y + Math.sin(a) * r * 0.95);
           ctx.stroke();
         }
-        ctx.fillStyle = "rgba(0, 255, 255, 0.45)";
+        ctx.fillStyle = color + "66";
         ctx.beginPath();
         ctx.arc(smoothBox.x, smoothBox.y, r * 0.3, 0, Math.PI * 2);
         ctx.fill();
@@ -358,6 +469,14 @@
       }
       ctx.restore();
     }
+
+    const guideEl = document.getElementById("gesture-guide");
+    const toggleGuideBtn = document.getElementById("toggleGuideBtn");
+    toggleGuideBtn.addEventListener("click", () => {
+      const hidden = guideEl.style.display === "none";
+      guideEl.style.display = hidden ? "block" : "none";
+      toggleGuideBtn.textContent = hidden ? "ซ่อนคู่มือ" : "แสดงคู่มือ";
+    });
 
     document.getElementById("openSafariBtn").addEventListener("click", () => {
       window.location.href = window.location.href;
