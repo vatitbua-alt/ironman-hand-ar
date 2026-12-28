@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Iron Man Hand AR</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
+    #webcam { position: absolute; width: 100vw; height: 100vh; object-fit: cover; transform: scaleX(-1); }
+    #overlay { position: absolute; width: 100vw; height: 100vh; z-index: 10; pointer-events: none; }
+    #safari-bar { position: fixed; top: 20px; right: 20px; z-index: 20; display: flex; gap: 10px; }
+    button { background: rgba(0, 255, 255, 0.2); border: 1px solid #00ffff; color: #00ffff; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; }
+    button:hover { background: rgba(0, 255, 255, 0.4); }
+  </style>
+</head>
+<body>
+  <video id="webcam" autoplay playsinline muted></video>
+  <canvas id="overlay"></canvas>
+  <div id="safari-bar">
+    <button id="openSafariBtn" type="button">เปิดใน Safari</button>
+    <button id="copyUrlBtn" type="button">คัดลอกลิงก์</button>
+  </div>
+
+  <script type="module">
+    import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/vision_bundle.mjs";
+
+    let handLandmarker = undefined;
+    let webcamRunning = false;
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("overlay");
+    const ctx = canvas.getContext("2d");
+
+    // โหลด MediaPipe
+    async function createHandLandmarker() {
+      const filesetResolver = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm");
+      handLandmarker = await HandLandmarker.createFromOptions(filesetResolver, {
+        baseOptions: { modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: "GPU" },
+        runningMode: "VIDEO",
+        numHands: 1
+      });
+      startWebcam();
+    }
+    createHandLandmarker();
+
+    // เปิดกล้อง
+    function startWebcam() {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }).then((stream) => {
+        video.srcObject = stream;
+        video.addEventListener("loadeddata", predictWebcam);
+      });
+    }
+
+    // วนลูปประมวลผล
+    function predictWebcam() {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      if (webcamRunning === false) { webcamRunning = true; }
+
+      let startTimeMs = performance.now();
+      const results = handLandmarker.detectForVideo(video, startTimeMs);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (results.landmarks && results.landmarks.length > 0) {
+        const landmarks = results.landmarks[0];
+        drawHologramBox(landmarks);
+      }
+      window.requestAnimationFrame(predictWebcam);
+    }
+
+    // คำนวณและวาดกล่องโฮโลแกรม (จุด 4 มุมจากปลายนิ้ว)
+    function drawHologramBox(landmarks) {
+      const thumbTip = landmarks[4];
+      const indexTip = landmarks[8];
+      const middleTip = landmarks[12];
+      const ringTip = landmarks[16];
+
+      // แปลงพิกัดเป็น Canvas
+      const x1 = (1 - thumbTip.x) * canvas.width;
+      const y1 = thumbTip.y * canvas.height;
+      const x2 = (1 - indexTip.x) * canvas.width;
+      const y2 = indexTip.y * canvas.height;
+      const x3 = (1 - middleTip.x) * canvas.width;
+      const y3 = middleTip.y * canvas.height;
+      const x4 = (1 - ringTip.x) * canvas.width;
+      const y4 = ringTip.y * canvas.height;
+
+      // วาดกรอบสี่เหลี่ยมโฮโลแกรม
+      ctx.strokeStyle = "#00ffff";
+      ctx.lineWidth = 4;
+      ctx.shadowColor = "#00ffff";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x3, y3);
+      ctx.lineTo(x4, y4);
+      ctx.closePath();
+      ctx.stroke();
+
+      // วาดจุดมุม
+      ctx.fillStyle = "#ffffff";
+      [[x1, y1], [x2, y2], [x3, y3], [x4, y4]].forEach(([x, y]) => {
+        ctx.fillRect(x - 4, y - 4, 8, 8);
+      });
+    }
+
+    // จัดการปุ่มฝัง Safari
+    document.getElementById("openSafariBtn").addEventListener("click", () => {
+      window.location.href = window.location.href;
+    });
+    document.getElementById("copyUrlBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText(window.location.href);
+      alert('คัดลอกลิงก์แล้ว');
+    });
+  </script>
+</body>
+</html>
