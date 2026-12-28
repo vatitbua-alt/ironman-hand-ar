@@ -32,8 +32,34 @@
   <script type="module">
     import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
+    // เส้นเชื่อมข้อต่อมือทั้ง 21 จุดตามมาตรฐาน MediaPipe
+    const HAND_CONNECTIONS = [
+      [0, 1], [1, 2], [2, 3], [3, 4],       // นิ้วโป้ง
+      [0, 5], [5, 6], [6, 7], [7, 8],       // นิ้วชี้
+      [0, 9], [9, 10], [10, 11], [11, 12],  // นิ้วกลาง
+      [0, 13], [13, 14], [14, 15], [15, 16],// นิ้วนาง
+      [0, 17], [17, 18], [18, 19], [19, 20],// นิ้วก้อย
+      [5, 9], [9, 13], [13, 17]             // ฝ่ามือ
+    ];
+
+    // จุดมุมของกล่อง 3 มิติ (Cube)
+    const CUBE_VERTICES = [
+      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+      [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
+    ];
+    const CUBE_EDGES = [
+      [0,1], [1,2], [2,3], [3,0],
+      [4,5], [5,6], [6,7], [7,4],
+      [0,4], [1,5], [2,6], [3,7]
+    ];
+
     let handLandmarker = undefined;
     let lastVideoTime = -1;
+
+    // ค่าสำหรับทำ Smoothing (EMA) ให้กล่องโฮโลแกรมนิ่งไม่สั่น
+    let smoothBox = { x: 0, y: 0, size: 0, angle: 0, initialized: false };
+    const EMA_ALPHA = 0.25;
+
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("overlay");
     const ctx = canvas.getContext("2d");
@@ -45,7 +71,6 @@
       statusHud.style.color = isError ? "#ff6666" : "#00ffff";
     }
 
-    // โหลด MediaPipe
     async function createHandLandmarker() {
       try {
         setStatus("กำลังโหลดโมเดล AI...");
@@ -58,7 +83,7 @@
             delegate: "GPU"
           },
           runningMode: "VIDEO",
-          numHands: 1
+          numHands: 2
         });
         startWebcam();
       } catch (err) {
@@ -68,7 +93,6 @@
     }
     createHandLandmarker();
 
-    // เปิดกล้อง
     async function startWebcam() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setStatus("เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง (ต้องเปิดผ่าน HTTPS)", true);
@@ -82,7 +106,7 @@
         });
         video.srcObject = stream;
         await video.play();
-        setStatus("พร้อมใช้งาน — ยกมือขึ้นหน้ากล้อง");
+        setStatus("พร้อมใช้งาน — ยกมือ 1 หรือ 2 ข้างขึ้นหน้ากล้อง");
         window.requestAnimationFrame(predictWebcam);
       } catch (err) {
         console.error(err);
@@ -90,7 +114,6 @@
       }
     }
 
-    // วนลูปประมวลผล
     function predictWebcam() {
       if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
         if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
@@ -104,8 +127,20 @@
             const results = handLandmarker.detectForVideo(video, performance.now());
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            if (results.landmarks && results.landmarks.length > 0) {
-              drawHologramBox(results.landmarks[0]);
+            const hands = results.landmarks || [];
+            for (const landmarks of hands) {
+              drawHandSkeleton(landmarks);
+            }
+
+            if (hands.length === 2) {
+              drawTwoHandHologramBox(hands[0], hands[1]);
+              setStatus("ตรวจพบ 2 มือ — กาง/หุบมือเพื่อย่อ-ขยาย, เอียงมือเพื่อหมุนกล่อง");
+            } else if (hands.length === 1) {
+              smoothBox.initialized = false;
+              setStatus("ตรวจพบ 1 มือ — ยกมืออีกข้างเพื่อสร้างกล่องโฮโลแกรม");
+            } else {
+              smoothBox.initialized = false;
+              setStatus("พร้อมใช้งาน — ยกมือ 1 หรือ 2 ข้างขึ้นหน้ากล้อง");
             }
           } catch (err) {
             console.error("Detection error:", err);
@@ -115,41 +150,110 @@
       window.requestAnimationFrame(predictWebcam);
     }
 
-    // คำนวณและวาดกล่องโฮโลแกรม (จุด 4 มุมจากปลายนิ้ว)
-    function drawHologramBox(landmarks) {
-      const thumbTip = landmarks[4];
-      const indexTip = landmarks[8];
-      const middleTip = landmarks[12];
-      const ringTip = landmarks[16];
-
-      // แปลงพิกัดเป็น Canvas
-      const x1 = (1 - thumbTip.x) * canvas.width;
-      const y1 = thumbTip.y * canvas.height;
-      const x2 = (1 - indexTip.x) * canvas.width;
-      const y2 = indexTip.y * canvas.height;
-      const x3 = (1 - middleTip.x) * canvas.width;
-      const y3 = middleTip.y * canvas.height;
-      const x4 = (1 - ringTip.x) * canvas.width;
-      const y4 = ringTip.y * canvas.height;
-
-      // วาดกรอบสี่เหลี่ยมโฮโลแกรม
+    // วาดโครงกระดูกมือครบทั้ง 21 จุด
+    function drawHandSkeleton(landmarks) {
+      ctx.save();
       ctx.strokeStyle = "#00ffff";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 2.5;
       ctx.shadowColor = "#00ffff";
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 8;
+
+      // วาดเส้นเชื่อมข้อต่อ
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.lineTo(x3, y3);
-      ctx.lineTo(x4, y4);
-      ctx.closePath();
+      for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
+        const p1 = landmarks[startIdx];
+        const p2 = landmarks[endIdx];
+        ctx.moveTo((1 - p1.x) * canvas.width, p1.y * canvas.height);
+        ctx.lineTo((1 - p2.x) * canvas.width, p2.y * canvas.height);
+      }
       ctx.stroke();
 
-      // วาดจุดมุม
-      ctx.fillStyle = "#ffffff";
-      [[x1, y1], [x2, y2], [x3, y3], [x4, y4]].forEach(([x, y]) => {
-        ctx.fillRect(x - 4, y - 4, 8, 8);
+      // วาดจุดข้อต่อ 21 จุด (ปลายนิ้ว 4,8,12,16,20 เน้นวงแหวนใหญ่ขึ้น)
+      const tipIndices = new Set([4, 8, 12, 16, 20]);
+      for (let i = 0; i < landmarks.length; i++) {
+        const x = (1 - landmarks[i].x) * canvas.width;
+        const y = landmarks[i].y * canvas.height;
+        const isTip = tipIndices.has(i);
+
+        ctx.fillStyle = isTip ? "#ffffff" : "#00ffff";
+        ctx.beginPath();
+        ctx.arc(x, y, isTip ? 5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isTip) {
+          ctx.strokeStyle = "rgba(0, 255, 255, 0.8)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // วาดกล่องโฮโลแกรม 3 มิติระหว่าง 2 มือ
+    function drawTwoHandHologramBox(handA, handB) {
+      // ใช้จุดกลางฝ่ามือ (Index 9: Middle Finger MCP) ของแต่ละมือ
+      const ax = (1 - handA[9].x) * canvas.width;
+      const ay = handA[9].y * canvas.height;
+      const bx = (1 - handB[9].x) * canvas.width;
+      const by = handB[9].y * canvas.height;
+
+      const cx = (ax + bx) / 2;
+      const cy = (ay + by) / 2;
+      const dist = Math.hypot(bx - ax, by - ay);
+      const targetSize = Math.max(30, dist * 0.35);
+      const targetAngle = Math.atan2(by - ay, bx - ax);
+
+      if (!smoothBox.initialized) {
+        smoothBox = { x: cx, y: cy, size: targetSize, angle: targetAngle, initialized: true };
+      } else {
+        smoothBox.x += (cx - smoothBox.x) * EMA_ALPHA;
+        smoothBox.y += (cy - smoothBox.y) * EMA_ALPHA;
+        smoothBox.size += (targetSize - smoothBox.size) * EMA_ALPHA;
+        smoothBox.angle += (targetAngle - smoothBox.angle) * EMA_ALPHA;
+      }
+
+      // หมุนกล่อง 3 มิติตามมุมมือ + เอียงแกน X เล็กน้อยให้เห็นมิติความลึก
+      const rotY = smoothBox.angle;
+      const rotX = 0.45;
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+      const projected = CUBE_VERTICES.map(([vx, vy, vz]) => {
+        // หมุนแกน Y
+        const x1 = vx * cosY - vz * sinY;
+        const z1 = vx * sinY + vz * cosY;
+        // หมุนแกน X
+        const y2 = vy * cosX - z1 * sinX;
+        const z2 = vy * sinX + z1 * cosX;
+
+        const perspective = 3.5 / (3.5 - z2 * 0.5);
+        return [
+          smoothBox.x + x1 * smoothBox.size * perspective,
+          smoothBox.y + y2 * smoothBox.size * perspective
+        ];
       });
+
+      ctx.save();
+      ctx.strokeStyle = "#00ffff";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "#00ffff";
+      ctx.shadowBlur = 15;
+
+      ctx.beginPath();
+      for (const [i, j] of CUBE_EDGES) {
+        ctx.moveTo(projected[i][0], projected[i][1]);
+        ctx.lineTo(projected[j][0], projected[j][1]);
+      }
+      ctx.stroke();
+
+      // วาดจุดมุมกล่อง
+      ctx.fillStyle = "#ffffff";
+      for (const [px, py] of projected) {
+        ctx.fillRect(px - 3, py - 3, 6, 6);
+      }
+      ctx.restore();
     }
 
     // จัดการปุ่มฝัง Safari
